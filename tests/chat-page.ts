@@ -55,5 +55,12 @@ export class ChatPage {
   sees(text: string) { return until(() => this.all('claude').some((item) => item.text.includes(text)), `"${text}" on the page`) }
   rest() { return until(() => this.state?.doing === 'idle', 'Claude is at rest') }
   open(kind = 'ask') { return until(() => this.all(kind).find(({ state }) => state === 'open'), 'a question') }
+  /** Deleted: gone from every page, and kept for a while. Gives what makes it gone for good. */
+  async delete() {
+    const { conversation } = this
+    this.act('delete')
+    await until(() => this.conversation === null && this.state.conversation === null, 'deleted', 15_000)
+    return () => this.tell({ type: 'forget', conversation })
+  }
   act(type: string, extra: object = {}) { this.tell({ type, conversation: this.conversation, ...extra }) }
 }

@@ -4,7 +4,7 @@
  */
 
 /** @typedef {{ question: string, header: string, many: boolean, options: { label: string, description: string }[] }} Question */
-/** @typedef {{ again?: number[], unsure?: true, id: number, place: number, seq: number, kind: 'user' | 'claude' | 'thought' | 'tool' | 'ask' | 'note' | 'file' | 'page' | 'key' | 'gone', name: string, about: string, path: string, why?: string, text: string, at?: number, took?: number, spoken?: true, asked?: true, state: string, title: string, claudeSays: string, helper?: string, detail: string, output: string, card?: string, rule: string, files?: import('./files.js').ChatFile[], questions: Question[], answers: string[] }} Item */
+/** @typedef {{ again?: number[], go?: string, unsure?: true, id: number, place: number, seq: number, kind: 'user' | 'claude' | 'thought' | 'tool' | 'ask' | 'note' | 'file' | 'page' | 'key' | 'gone', name: string, about: string, path: string, why?: string, text: string, at?: number, took?: number, spoken?: true, asked?: true, state: string, title: string, claudeSays: string, helper?: string, detail: string, output: string, card?: string, rule: string, files?: import('./files.js').ChatFile[], questions: Question[], answers: string[] }} Item */
 /** @typedef {{ conversation: { id: string, title: string, archived: boolean } | null, group: { id: string, name: string }, folder: string, model: import('./model.js').Chosen, doing: string, call: boolean, afterCall: boolean, waits: { about: string, lasts: number }, mode: string, work: import('./work.js').Work[], team: boolean, worked: boolean, installed: boolean, signedIn: boolean | null }} State */
 
 const lib = /** @type {any} */ (window)
@@ -310,7 +310,7 @@ const DRAW = {
     : make('div', { className: 'ask' }, make('h2', {}, `Claude asks for a key: ${name}`), ...(about ? [make('p', {}, about)] : []),
       make('p', { className: 'soft' }, 'You enter it on a page of home base. Claude can use it, and does not read it.'),
       make('div', { className: 'row' }, button('Enter the key', () => around({ needsKey: { name, about } }), 'main'), button('Not now', () => tell({ type: 'no-key', conversation: current, item: id })))),
-  note: ({ id, text: words, again }) => make('div', { className: 'note' }, words, ...(again ? [make('div', { className: 'row' }, button(again.length > 1 ? `Send my ${again.length} messages again` : 'Send my message again',
+  note: ({ id, text: words, again, go }) => make('div', { className: 'note' }, words, ...(go === 'terminal' ? [make('div', { className: 'row' }, openTerminal())] : []), ...(again ? [make('div', { className: 'row' }, button(again.length > 1 ? `Send my ${again.length} messages again` : 'Send my message again',
     () => here() ? tell({ type: 'again', conversation: current, item: id }) : notice('No connection. Try again when it is back.'), 'main'))] : [])),
 }
 /** @param {Item} item */

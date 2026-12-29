@@ -119,9 +119,10 @@ test('a tool with a page of its own: only of a server that may, and it uses only
   // Its page goes with the last conversation that shows it.
   assert.deepEqual(kept(), [1, 1])
   page.act('archive')
-  page.act('delete')
-  await until(() => page.conversation === null, 'deleted')
-  assert.deepEqual(kept(), [0, 0])
+  const forGood = await page.delete()
+  assert.deepEqual(kept(), [1, 1], 'it can come back')
+  forGood()
+  await until(() => kept().join() === '0,0', 'gone for good')
 })
 
 test('a key in the page of a card, and in what its tool answers, is not kept and reaches no page', async (t) => {
@@ -1015,9 +1016,11 @@ test('conversations: several at work at once, each only on the pages that show i
   assert.equal(page.texts('user').length, 1)
   page.say('still there?')
   assert.match((await until(() => page.messages.find(({ type, why }) => type === 'refused' && /archive/.test(why)))).why, /Restore it first/)
-  other.tell({ type: 'delete', conversation: page.conversation })
+  const first = page.conversation
+  other.tell({ type: 'delete', conversation: first })
   await until(() => page.items.size === 0 && page.state.conversation === null)
-  for (const name of ['chat.sqlite', 'chat.sqlite-wal']) assert.ok(!readFileSync(join(home.folder, name)).includes('secret-of-the-first'), name)
+  other.tell({ type: 'forget', conversation: first })
+  await until(() => ['chat.sqlite', 'chat.sqlite-wal'].every((name) => !readFileSync(join(home.folder, name)).includes('secret-of-the-first')), 'nothing of it is left')
   assert.equal(other.all('ask')[0].state, 'open')
   await page.act('open', { conversation: other.conversation })
   await page.sees('you said hello from two')
@@ -1294,14 +1297,16 @@ test('deleted stays deleted: a message that was under way is refused and brings 
   await page.rest()
   const id = page.conversation!
   page.act('archive')
-  page.act('delete')
+  const forGood = await page.delete()
   const deleted = (one: ChatPage) => one.messages.filter(({ type }) => type === 'deleted').map(({ conversation }) => conversation)
-  await until(() => deleted(other).length, 'a page that does not show it hears it too')
   const isRefused = async (one: ChatPage) => {
     const said = one.say('late', randomUUID(), id)
     assert.match((await until(() => one.messages.find((message) => message.type === 'refused' && message.id === said))).why, /deleted elsewhere/)
     assert.ok(!one.groups.some(({ conversations }) => conversations.some((each: any) => each.id === id)))
   }
+  await isRefused(other)
+  forGood()
+  await until(() => deleted(other).length, 'a page that does not show it hears it too')
   await isRefused(other)
   await home.stop()
   const later = new Browser(await start(t, { place: home.place, chat: true }))

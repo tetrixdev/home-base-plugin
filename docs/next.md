@@ -19,6 +19,8 @@ Being on this list is no promise.
 - **`sudo hbc update all` can lose a timer** that Claude set for later: it leaves out a container where Claude is at work, but not one where Claude only waits.
 - **A file still uploading in a tab that is not shown** does not come along when that conversation is deleted. It is still on the person's own device.
 - **Two starts at once after an update that was cut off**, such as the service after a reboot and a person who runs `install`: when forcing the data to the disk takes the first one longer than a second, the second one takes it for an update that goes on, and starts the half-made version. By reading. Possible repair: write `back` in the note first and force the rest after it, and let whoever does not get the lock read the note again.
+- **A conversation brought back into the first group**, because its own is gone, goes along unseen when exactly that first group is being deleted in those seconds. It comes back with that group. By reading.
+- **The words at a refused sign-in** run on when those of Claude end without a full stop. By reading.
 - **The README says port 8320 on both sides** of the `ssh -L` command. With `HOME_BASE_PORT` set, that is another number.
 - **In a call, speech that comes in a burst after a bad connection** is dropped when it is more than 0.1 s ahead, and the page does not say so: [tried.md](tried.md).
 

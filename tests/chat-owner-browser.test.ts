@@ -69,15 +69,10 @@ async function otherPage(page: Page) {
   await other.goto(page.url())
   await inside(other).locator('#tabs .tab').nth(1).waitFor()
   return async (name: string) => {
-    if (await tab(other, name).getAttribute('aria-current') !== 'page') await tab(other, name).click()
-    await inside(other).getByText(`you said ${name}`).waitFor()
-    await tab(other, name).click()
-    await button(other, 'Archive').click()
-    await button(other, 'Conversations').click()
-    await button(other, 'Archive').click()
-    await inside(other).getByRole('dialog').getByRole('button', { name: new RegExp(`^${name}`) }).click()
+    await button(other, `Close ${name}`).click()
+    await inside(other).locator('#closed').click()
+    await button(other, `Delete ${name}`).click()
     await button(other, 'Delete').click()
-    await inside(other).getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
     await until(async () => await inside(other).getByRole('dialog').count() === 0 && await tab(other, name).count() === 0, `${name} is gone`)
   }
 }
@@ -221,7 +216,7 @@ describe('whose text it is', { concurrency: 5 }, () => {
   })
 
   // Typed, or sent and still on its way, in the conversation that goes; shown, not shown, or without a connection.
-  for (const how of ['typed', 'typed, and away', 'typed, without a connection', 'sent', 'sent, and away'] as const) test(`deleted on another device (${how}): its text stands once in a new conversation, before what is there`, async (t) => {
+  for (const how of ['typed', 'typed, and away', 'typed, without a connection', 'sent', 'sent, and away'] as const) test(`deleted on another device (${how}): its text stands once in a new conversation, before what is there, or waits there`, async (t) => {
     const { page, net } = await begin(t, 'aaa', 'bbb')
     const remove = await otherPage(page)
     await button(page, 'New conversation').click()
@@ -245,6 +240,20 @@ describe('whose text it is', { concurrency: 5 }, () => {
     await remove('aaa')
     net.dead = false
     go()
+    // It can come back, and what was typed there waits with it.
+    if (how === 'typed, and away') {
+      await tab(page, 'aaa').waitFor({ state: 'detached' })
+      await holds(page, '')
+      assert.equal(await tab(page, 'bbb').getAttribute('aria-current'), 'page', 'nothing else opens by itself')
+      await button(page, 'New conversation').click()
+      await holds(page, 'was here')
+      await button(page, 'Groups of conversations').click()
+      await button(page, 'Recently deleted').click()
+      await button(page, 'Restore').click()
+      await inside(page).getByText('you said aaa').waitFor()
+      await holds(page, 'mine')
+      return
+    }
     await inside(page).getByText('it was deleted elsewhere').waitFor({ timeout: 10_000 })
     if (how.endsWith('away')) {
       await holds(page, '')

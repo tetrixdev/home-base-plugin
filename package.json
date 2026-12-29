@@ -1,6 +1,6 @@
 {
   "name": "home-base",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "description": "Use Claude on your own server or computer, from any of your devices",
   "repository": "https://github.com/tetrixdev/home-base-plugin",

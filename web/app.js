@@ -687,11 +687,12 @@ function removeDialog(me, device) {
   const dialog = openDialog(`Remove ${device.name}?`, steps)
 }
 
-/** Stays away once it was closed, until there is something else to tell. @param {string} words @param {{ id: string, title: string }} [instead] What can be used meanwhile. */
+/** Stays away once it was closed, until there is something else to tell; but as long as something else has to be used, it leads there. @param {string} words @param {{ id: string, title: string }} [instead] What can be used meanwhile. */
 function tellNotice(words, instead) {
   const line = byId('notice')
-  line.hidden = !words || localStorage.getItem('noticed') === words
-  line.replaceChildren(words, ...(instead ? [make('button', { type: 'button', className: 'main', onclick: () => show(instead.id) }, `Open the ${instead.title.toLowerCase()}`)] : []), make('button', { type: 'button', onclick: () => { localStorage.setItem('noticed', words); line.hidden = true } }, 'Close'))
+  line.hidden = !words || (!instead && localStorage.getItem('noticed') === words)
+  line.replaceChildren(words, ...(instead ? [make('button', { type: 'button', className: 'main', onclick: () => show(instead.id) }, `Open the ${instead.title.toLowerCase()}`)]
+    : [make('button', { type: 'button', onclick: () => { localStorage.setItem('noticed', words); line.hidden = true } }, 'Close')]))
 }
 
 /** @param {string} [open] The section to show, when signed in. @param {{ name: string, about: string }} [wanted] The key that Claude asks for. @returns {Promise<void>} */

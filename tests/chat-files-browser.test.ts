@@ -207,8 +207,7 @@ test('a file on its way stays with its own conversation, and one that cannot be 
   go()
   await until(() => page.evaluate(() => /"id":"[^"]+","name":"slow.txt"/.test(localStorage.getItem('drafts') ?? '')), 'its own draft knows it')
   await page.reload()
-  await button(page, 'Conversations').click()
-  await inside(page).getByRole('list').getByRole('button', { name: 'first', exact: true }).click()
+  await inside(page).locator('#tabs').getByText('first').click()
   await sees(page, 'slow.txt')
   await until(() => button(page, 'Send').isEnabled())
   // Known as arrived, also after a reload.

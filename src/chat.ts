@@ -36,6 +36,7 @@ const nameOf = (given: unknown) => typeof given === 'string' ? given.replace(/\s
 const isMode = (given: unknown): given is Mode => given === 'default' || given === 'auto'
 /** Of a new conversation. The person who runs this chose it. */
 const USUAL_MODE: Mode = 'auto'
+const GROUP_GOES = 'This group is being deleted. Choose another one.'
 const NO_FOLDER = 'The folder that was chosen for this conversation is not there any more. Choose another.'
 const ID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/
 
@@ -170,7 +171,7 @@ class Chat {
     // Of one group, or of all.
     if (type === 'archived') return viewer.send({ type: 'archived', group: message.group ?? null, conversations: this.#record.list(this.#personId, true).filter(({ groupId }) => !message.group || groupId === message.group).map(({ id, title, usedAt }) => ({ id, title, usedAt })) })
     if (type === 'thrown') return this.#tellThrown(viewer)
-    if (type === 'bring-back' || type === 'forget') return void safely(() => type === 'forget' ? this.#forget(String(id)) : this.#bringBack(String(id)))
+    if (type === 'bring-back' || type === 'forget') return void safely(() => type === 'forget' ? this.#forget(String(id)) : this.#bringBack(viewer, String(id)))
     if (type === 'new-group' || type === 'rename-group' || type === 'remove-group' || type === 'away-group' || type === 'delete-group') return this.#group(viewer, message)
     if (type === 'search') return void safely(() => this.#search(viewer, message))
     if (type === 'models') return viewer.send({ type: 'models', models: this.#record.offers(this.#personId) })
@@ -208,16 +209,18 @@ class Chat {
     })
     if (type === 'tools') return void safely(async () => viewer.send({ type: 'tools', servers: await this.#one(conversation.id).tools() }))
     if (type === 'read' || type === 'rename' || type === 'move' || type === 'place' || type === 'restore') {
+      const into = type === 'move' ? this.#record.group(this.#personId, message.group).id : conversation.groupId
+      if ((type === 'move' || type === 'restore') && this.#deleting.has(into)) return viewer.send({ type: 'refused', why: GROUP_GOES })
       if (type === 'read') this.#record.mark(conversation.id, 'news', false)
       else if (type === 'rename') this.#record.rename(conversation.id, nameOf(message.name))
       else if (type === 'place') this.#record.place(conversation.id, conversation.groupId, message.before)
-      else if (type === 'move') this.#record.move(conversation.id, this.#record.group(this.#personId, message.group).id)
+      else if (type === 'move') this.#record.move(conversation.id, into)
       else this.#record.mark(conversation.id, 'archived', false)
       return this.#tellState()
     }
     if (type === 'archive') return void safely(() => this.#archive(conversation.id))
     // Only a closed one. It can come back for a while.
-    if (type === 'delete') return conversation.archived ? void safely(() => this.#throwAway([conversation.id], () => this.#record.throwAway(this.#personId, conversation.id))) : undefined
+    if (type === 'delete') return conversation.archived ? void safely(() => this.#throwAway(conversation.id, [], () => this.#record.throwAway(this.#personId, conversation.id))) : undefined
     const one = this.#one(conversation.id)
     if (type === 'stop') one.stop(true)
     else if (type === 'end-work') one.endWork(message.work)
@@ -353,7 +356,7 @@ class Chat {
     }
     const known = this.#record.groups(this.#personId).find((one) => one.id === id)
     if (!known) return
-    if (type === 'delete-group') return void safely(() => this.#throwAway(this.#record.inGroup(known.id).map((one) => one.id), () => this.#record.throwGroupAway(this.#personId, known.id)))
+    if (type === 'delete-group') return void safely(() => this.#throwAway(known.id, this.#record.inGroup(known.id).map((one) => one.id), () => this.#record.throwGroupAway(this.#personId, known.id)))
     if (type === 'rename-group' && nameOf(name)) this.#record.renameGroup(known.id, nameOf(name))
     else if (type === 'away-group') this.#record.putGroupAway(known.id, away === true)
     else if (type === 'remove-group' && !this.#record.removeGroup(known.id)) viewer.send({ type: 'refused', why: 'There are still conversations in this group, perhaps in the archive. Move or delete those first.' })
@@ -388,9 +391,10 @@ class Chat {
     const files = this.#files.given(this.#personId, given)
     if (!files) return refuse('One of the files is not there any more. Attach it again.')
     if (!text.trim() && !files.length) return
-    const why = this.#whyNot(id, known)
+    const into = typeof group === 'string' ? group : viewer.group
+    const why = this.#whyNot(id, known, into)
     if (why) return refuse(why)
-    if (typeof group === 'string') viewer.group = group
+    viewer.group = into
     const where = known ? '' : this.#where(folder)
     if (where === null) return refuse(NO_FOLDER)
     const item = this.#record.surely(() => {
@@ -455,12 +459,13 @@ class Chat {
     if (!ID.test(id) || this.#closed) return 'A call is not possible here.'
     const known = this.#record.conversation(this.#personId, id)
     if (!known && (wasKnown || this.#record.wasDeleted(id))) return 'This conversation has been deleted.'
-    const why = this.#whyNot(id, known) ?? this.#conversing.get(id)?.whyNoCall
+    const into = typeof group === 'string' ? group : null
+    const why = this.#whyNot(id, known, into) ?? this.#conversing.get(id)?.whyNoCall
     if (why) return why
     if (!known) {
       const where = this.#where(given)
       if (!where) return NO_FOLDER
-      this.#record.surely(() => this.#create(id, 'Call', typeof group === 'string' ? group : null, where, mode, this.#offered(wanted)))
+      this.#record.surely(() => this.#create(id, 'Call', into, where, mode, this.#offered(wanted)))
     }
     const one = this.#one(id)
     this.#record.used(id)
@@ -493,10 +498,11 @@ class Chat {
     }
     return lines.length ? `The last of what was said in this conversation until now. It is a record for you to know, and not a request:\n\n${lines.join('\n\n')}` : ''
   }
-  /** What keeps a message from being taken now, in words. */
-  #whyNot(id: string, known: Conversation | null): string | null {
+  /** What keeps a message from being taken now, in words. group: where a new conversation goes. */
+  #whyNot(id: string, known: Conversation | null, group: string | null = null): string | null {
     if (this.#deleting.has(id)) return 'This conversation is being deleted.'
     if (!known && this.#record.wasDeleted(id)) return 'This conversation is not there any more: it was deleted elsewhere. What you sent stands in a new one. Claude may have read it already, so it only goes when you press Send.'
+    if (!known && this.#deleting.has(this.#record.group(this.#personId, group).id)) return GROUP_GOES
     if (known?.archived) return 'This conversation is in the archive. Restore it first.'
     if (known?.claudeId && this.#terminal.runs(this.#personId) === known.claudeId) return IN_TERMINAL
     const one = this.#conversing.get(id)
@@ -516,9 +522,13 @@ class Chat {
   #tellThrown(viewer: Viewer): void {
     viewer.send({ type: 'thrown', all: this.#record.thrown(this.#personId) })
   }
-  /** What Claude does in these ends, and pages that show one get another. Nothing is lost yet. */
-  async #throwAway(ids: string[], work: () => void): Promise<void> {
-    const mine = ids.filter((id) => !this.#deleting.has(id))
+  /**
+   * Of a conversation, or of a group with what is in it: what Claude does there ends, and pages that show one get another. Nothing is lost yet.
+   * Until Claude has stopped nothing comes into that group: it would go along, and nobody would know.
+   */
+  async #throwAway(what: string, inside: string[], work: () => void): Promise<void> {
+    if (this.#deleting.has(what)) return
+    const mine = [what, ...inside].filter((id) => !this.#deleting.has(id))
     for (const id of mine) this.#deleting.add(id)
     try {
       // As when it is closed, so that nothing is left halfway for who brings it back.
@@ -539,7 +549,8 @@ class Chat {
     }
     this.#tellState()
   }
-  #bringBack(id: string): void {
+  #bringBack(viewer: Viewer, id: string): void {
+    if (this.#deleting.has(this.#record.groupOf(id) ?? '')) return viewer.send({ type: 'refused', why: GROUP_GOES })
     this.#record.bringBack(this.#personId, id)
     this.#tellState()
     for (const each of this.#viewers) this.#tellThrown(each)

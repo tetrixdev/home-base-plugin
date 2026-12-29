@@ -26,7 +26,8 @@ export type Content =
   | { kind: 'page'; title: string; path: string; files: ChatFile[]; state: 'done' }
   | { kind: 'ask'; title: string; claudeSays: string; detail: string; rule: string; helper?: string; questions: Question[]; state: 'open' | 'yes' | 'always' | 'no' | 'gone'; answers: string[] }
   /** again: messages that were cut off with this; one press sends them again. */
-  | { kind: 'note'; text: string; again?: number[] }
+  // go: where the person can do something about it.
+  | { kind: 'note'; text: string; again?: number[]; go?: 'terminal' }
   /** Claude misses a key of this name. It stays open when Claude ends, because entering it can take a while. */
   | { kind: 'key'; name: string; about: string; state: 'open' | 'done' | 'gone' }
   /** Handed over by Claude: a copy of what was at that path then. */
@@ -252,6 +253,10 @@ export class ChatRecord {
   /** An empty name: the one it got from its first message. */
   rename(id: string, name: string): void {
     this.#db.prepare('UPDATE tabs SET name = ? WHERE conversation_id = ?').run(name, id)
+  }
+  /** Also of one that is deleted and can still come back. */
+  groupOf(id: string): string | null {
+    return this.#db.prepare('SELECT group_id FROM tabs WHERE conversation_id = ?').get(id)?.group_id as string ?? null
   }
   /** To the end of another group. */
   move(id: string, groupId: string): void {

@@ -23,7 +23,7 @@ Then start `claude` and ask it to "set up home base", "update home base", or "wh
 Either way, at the end it says what is left for you, in order, each with its command: usually the address, your passkey, and signing in to Claude. The passkey link works once, for 30 minutes.
 
 ## Not finished yet
-- **The layout of the chat is new in 1.7**: groups in a column beside it, tabs above it, and the terminal under Advanced. It was tried by hand with a made-up Claude only, and this version has not been through the full test yet.
+- **The layout of the chat is new in 1.7**: groups in a column beside it, tabs above it, and the terminal under Advanced. It was tested with a made-up Claude only.
 - **Calling and dictating** were tested with made-up speech only. A real call with a real account was not tested in this version.
 - **The chat** is off by default and for private use: Anthropic has not been asked yet whether a public project may have one. See [below](#the-chat).
 - **Notes and lists** are a prototype, and off.

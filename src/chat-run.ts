@@ -168,6 +168,8 @@ interface Run {
   pressed: { helpers: string[] } | null
   /** An error it told of in the middle, in its words. */
   trouble: string
+  /** Its sign-in was not accepted, whatever Claude Code itself thinks of it. */
+  refused: boolean
   giveUp: NodeJS.Timeout | undefined
   /** It is being ended while at rest, so nothing is said to it any more. */
   ending: boolean
@@ -350,6 +352,7 @@ export class Conversing {
         if (request) this.#asked(request.lines, request.text)
         run.prepared = true
         run.trouble = ''
+        run.refused = false
         this.#record.mark(this.id, 'failed', false)
         this.#does('thinking')
       },
@@ -741,7 +744,7 @@ export class Conversing {
     let done = () => {}
     this.mode = null
     const run: Run = {
-      doing: 'starting', since: performance.now(), about: '', steps: new Map(), turn: null, given: new Map(), said: new Map(), held: false, writing: [], messageId: '', current: null, save: undefined, asks: new Map(), allowed: [], waited: 0, waitsFrom: null, outside: new Map(), prepared: false, choosing: undefined, changing: 0, refuses: false, stopped: false, pressed: null, trouble: '', giveUp: undefined, ending: false, background: [], timers: [], planned: false, helpers: new Map(), known: new Map(), calls: new Map(), reports: new Map(), heldBack: new Map(), waiting: [], finished: new Map(), progress: new Map(), tell: undefined,
+      doing: 'starting', since: performance.now(), about: '', steps: new Map(), turn: null, given: new Map(), said: new Map(), refused: false, held: false, writing: [], messageId: '', current: null, save: undefined, asks: new Map(), allowed: [], waited: 0, waitsFrom: null, outside: new Map(), prepared: false, choosing: undefined, changing: 0, refuses: false, stopped: false, pressed: null, trouble: '', giveUp: undefined, ending: false, background: [], timers: [], planned: false, helpers: new Map(), known: new Map(), calls: new Map(), reports: new Map(), heldBack: new Map(), waiting: [], finished: new Map(), progress: new Map(), tell: undefined,
       ended: new Promise((end) => { done = end }),
       talking: begin((frame) => heard(frame), (lastWords) => ended(lastWords)),
     }
@@ -1046,7 +1049,8 @@ export class Conversing {
     }
     // What it goes on after is no reason why it ended.
     run.trouble = !error ? '' : (Array.isArray(message?.content) ? message.content : []).map(({ text }: Frame) => text ?? '').join('\n').trim()
-    if (error === 'authentication_failed') this.#around.look()
+    run.refused = error === 'authentication_failed'
+    if (run.refused) this.#around.look()
   }
   /** Puts a card there at once, and a copy in it when that is made. */
   #hand(given: string): void {
@@ -1176,9 +1180,11 @@ export class Conversing {
     run.held = false
     // Of something in the background, which came between.
     const why = this.#why(run, frame)
+    const signIn = why && run.refused ? { text: ' Sign in again: open the terminal, start Claude there and send /login.', go: 'terminal' } as const : null
     run.trouble = ''
+    run.refused = false
     if (run.turn && !run.turn.begun && (!run.stopped || this.#closed)) {
-      if (why && !this.#closed) this.#add({ kind: 'note', text: `What Claude did by itself stopped: ${why}` })
+      if (why && !this.#closed) this.#add({ kind: 'note', ...signIn, text: `What Claude did by itself stopped: ${why}${signIn?.text ?? ''}` })
       return
     }
     const { stopped: wasStopped, pressed } = run
@@ -1198,7 +1204,7 @@ export class Conversing {
     if (pressed) {
       this.#stopped(run, pressed.helpers, this.work.filter(({ over }) => !over), false)
     }
-    else if (why && !wasStopped) this.#add({ kind: 'note', text: `Claude stopped: ${why}` })
+    else if (why && !wasStopped) this.#add({ kind: 'note', ...signIn, text: `Claude stopped: ${why}${signIn?.text ?? ''}` })
     if (frame.is_error && !wasStopped) {
       this.#record.mark(this.id, 'failed', true)
       this.#park()

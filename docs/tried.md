@@ -424,3 +424,7 @@ Both found by the fast tests in 3034 worlds (`chat:700193`, `getting-in:700233`)
 
 ## Keys that stood on a cut (for 1.7)
 - **Cutting first and looking for keys after** (went, everywhere it was found): up to 11 signs of a key that stands on the cut stay, because shorter pieces are not known as a key. It was so in what a call is told of the conversation, and in the boxes of a key, which are now refused when they are too long. Notes with Claude's own words about what went wrong were not cleaned at all. Of what Claude says at its very end only 2000 signs were kept before anybody looked; now 200,000, and the page gets the same few as before.
+
+## A group that is being deleted
+- **Taking along what came into the group while Claude was still stopping** (went; found by the tester, 3 of 3 with a stop of 3 s): a conversation begun there meanwhile went along with Claude at work in it, and nobody was told. Now nothing comes into a group that is being deleted (a new conversation, a call, one moved, restored or brought back), and the page says why. A second press on delete does not end the wait of the first either.
+- **Marking the group as deleted before Claude has stopped** (not built): its conversations would stand nowhere for those seconds, and for good if home base ended just then.
