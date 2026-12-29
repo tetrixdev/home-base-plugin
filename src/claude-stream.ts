@@ -73,6 +73,8 @@ const ARGS = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-
 const PATIENCE = 3000
 /** One line of its output. More is not a conversation any more. */
 const MAX_LINE = 64 * 1024 * 1024
+/** Much more than is shown, so that a key is whole when it is looked for, however it is written: one has at most 20,000 signs. */
+const LAST_WORDS = 200_000
 
 /** For a rule: everything in a folder. A sign that could mean something in a rule is a ? there, which stands for any one. */
 const within = (tool: string, folder: string) => `${tool}(/${folder.replace(/[^\w/.-]/g, '?')}/**)`
@@ -149,7 +151,7 @@ export function talk({ file, folder, env, umask, goOn, tools = [], roles, ...inC
     }
     if (length > MAX_LINE) kill('SIGKILL')
   })
-  claude.stderr.on('data', (data: Buffer) => { lastWords = (lastWords + data).slice(-2000) })
+  claude.stderr.on('data', (data: Buffer) => { lastWords = (lastWords + data).slice(-LAST_WORDS) })
   claude.stdin.on('error', () => { /* it has ended, which is told below */ })
   const end = () => {
     if (!open) return

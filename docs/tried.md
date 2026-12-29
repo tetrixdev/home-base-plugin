@@ -391,3 +391,36 @@ Both found by the fast tests in 3034 worlds (`chat:700193`, `getting-in:700233`)
 - **A shorter wait**: not done. However short, something can begin within it, and a rest that is only a gap would count as the end.
 - **What is left**: a request that Claude wrote down just before it stopped, and that we read just after, counts as a new one. Claude then seems at work for about three seconds more. By reading; seen with nobody. All of this only with the made-up Claude, not in a real call.
 - **Half a second of rest as enough for a turn that begins right after a stop** (idea of a reviewer, not built): it would take away those three seconds. It needs one more thing to remember, and a new turn that Claude does not show as work within half a second would count as over. Worth it only when somebody meets those seconds in a real call. The same order can leave the stopped words in Claude's box; hanging up empties it first.
+
+## Another layout: groups in a column, tabs, words in boxes (for 1.7)
+- **A window with all groups and all conversations in them** (went): one had to open it to see what goes on elsewhere. Now the groups are in a column beside the chat, and the conversations of one group are its tabs. What is lost: all conversations of all groups in one view; searching and the counts per group stand in for it.
+- **The group used last on top, always** (went at once, by thinking): an answer in another group would move the rows just when somebody presses. The order now waits until the mouse has left the column.
+- **A cross on each tab, also on a phone** (went): 16 px beside a tab that opens with a tap. On a touch screen there is the menu instead.
+- **Letters of 14 px in the text box everywhere** (went): an iPhone then zooms in at each tap. On a touch screen they are 16 px.
+- **The list of helpers open from the start** (went): with five of them, half the screen of a phone. Now folded, with how many are at work in view.
+- **A tap on the numbers of a group writes them out** (went on a phone; found by pressing through it): they stand in the middle of the row, so who wanted to go to the group got the numbers. With a mouse they come by themselves; on a phone they are in the menu of the group.
+- **What is deleted is only known to the version that has `thrown`** (went; found by a tester): back in 1.6 the person could restore a conversation and go on in it, and the next version had it as deleted still, and removed it for good after 30 days. **Looking for signs of life at each start** (when it was used, whether it is in the archive; not built): one that is restored and closed again without being opened shows none. Now triggers in the file itself see to it, so they also hold while 1.6 uses the file. Tried with the real `ChatRecord` of both, on one file: 1.6, new, 1.6, new, 18 points.
+- **What was typed in a conversation went when it was deleted** (went): it can come back now, so what was typed waits with it.
+- **A group that was put away stayed hidden while Claude waited in it** (went): the button of the list had a mark, and the list had no row for it. Now such a group is shown while something in it asks or went wrong. A new answer in it does not call.
+- **One row for the marks of what is at work** (went on a phone; found by pressing through it): with a timer and something done beside the helpers it was wider than the screen, and the arrow that opens the list was outside it. Now they go on to a second row.
+- **Softer words with a size of their own** (went): in a file, a page of Claude and the overview they were larger than the name above them. Now they are never larger than what they stand with.
+- **A new conversation's tab was half outside the screen** on a phone: it was only brought into view while it had no name yet. Now also when it gets one.
+
+## The terminal under Advanced (for 1.7)
+- **The terminal in the menu beside the chat** (went; decided by the person): it is rarely needed there. Now it is folded away under Advanced, and the words that say it is needed have a button to it.
+- **Finding out from the words whether a button belongs beside them** (not built): the server says it apart (`offer`, `go`, `instead`), so that a changed sentence cannot lose its button.
+- **The way back switched off with the other buttons of the terminal** (went at once; found by pressing): these only work while Claude runs. The way back always works, also without a connection.
+- **A chat that never worked is only for `health`** (went, for the chat alone): the page showed nothing, and with the terminal out of sight nobody would know where to go. Dictating and calling that never worked are still only in `health`.
+
+## A test that failed without a fault: said while Claude works (for 1.7)
+- **Looking whether the page says "idle" once a message has been read** (went): it failed in 3 of 11 whole runs of one helper, and never in 210 tries of another. Home base was right. After the message Claude writes its last words, and then its turn is over; that is 12 ms, or nothing at all when it arrives in one piece. The test looks every 10 ms, so it could come when Claude was done already.
+- How it was found: a record of all that the page was told, in order, and 20 ms between two turns of the stand-in, so that "idle" stands there for a while. Then the line of the old test failed in 2 of 60, and in all 60 the order was right. **More load on the processors** did not bring it out.
+- **The order in which the page was told** (stayed): read, the rest of the answer, done. It checks more: "idle" said as soon as the message is read went past the old test and not past this one. Steps now last until the message is there, not 500 or 700 ms.
+
+## Tests for Stop in a call and for a large backup (for 1.7)
+- **Stop in a call, tried at eight moments after speaking, with real sound programs** (a trial of the tester, not kept as a test): 0 to 1000 ms after the last word, with waits of up to 7.5 s each. What matters is only the order in which the chat is told: what was stopped is over, then the new begins. Now the call itself is tested, with made-up sound programs and a made-up Claude that begins at once. No sound and no moment to hit: 3.6 s. It does not show that a real Claude does it in this order.
+- **Restoring in six sizes, up to 240 rows and through a whole home base** (a trial of the tester, not kept as a test): only the size at once ever went wrong. Now 160 rows of history, 78 MB of them looked through in one go, by the real command and the real door: 7 s. Not in it: how long home base answers nobody else meanwhile (at most 65 ms in the trial).
+- **30 long texts with another title** (went): the history keeps only the fields that changed, so it was 26 MB, and the old fault went past the test. Now the text itself changes.
+
+## Keys that stood on a cut (for 1.7)
+- **Cutting first and looking for keys after** (went, everywhere it was found): up to 11 signs of a key that stands on the cut stay, because shorter pieces are not known as a key. It was so in what a call is told of the conversation, and in the boxes of a key, which are now refused when they are too long. Notes with Claude's own words about what went wrong were not cleaned at all. Of what Claude says at its very end only 2000 signs were kept before anybody looked; now 200,000, and the page gets the same few as before.

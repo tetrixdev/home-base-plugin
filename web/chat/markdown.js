@@ -81,6 +81,14 @@ Object.assign(window, { markdown: /** @type {Markdown} */ ((() => {
       }
       const language = tag === 'code' && node.parentElement?.localName === 'pre' && /^language-([\w+-]{1,20})$/.exec(node.className)?.[1]
       made.append(...(language ? colours(node.textContent ?? '', language) : children()))
+      // On a narrow screen each row is a card, with the name of the column beside each value.
+      if (tag === 'table') {
+        const names = [...made.querySelectorAll('thead th')].map(({ textContent }) => textContent ?? '')
+        if (names.length > 1 && !made.querySelector('[colspan], [rowspan]')) {
+          made.className = 'named'
+          for (const row of made.querySelectorAll('tbody tr')) [...row.children].forEach((cell, i) => cell.setAttribute('data-column', names[i] ?? ''))
+        }
+      }
       if (tag !== 'pre' && tag !== 'table') return [made]
       const box = document.createElement('div')
       box.className = tag === 'pre' ? 'code' : 'table'

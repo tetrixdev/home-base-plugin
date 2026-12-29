@@ -22,8 +22,8 @@ const ASIDE = /^ {60}/
 
 /** What went wrong, in words for the person. `offer`: what they can do about it here. */
 export class Trouble extends Error {
-  offer: 'fetch' | undefined
-  constructor(words: string, offer?: 'fetch') {
+  offer: 'fetch' | 'terminal' | undefined
+  constructor(words: string, offer?: 'fetch' | 'terminal') {
     super(words)
     this.offer = offer
   }
@@ -62,7 +62,7 @@ export class ClaudeTerminal {
       const shown = await this.#still(30_000)
       // Its own questions come before the box, and before the conversation, in which the same words can stand.
       if (BOX.test(shown)) return
-      if (/select login method|paste code here/i.test(shown)) throw new Trouble('Claude is not signed in. Do that in the terminal first, and press again.')
+      if (/select login method|paste code here/i.test(shown)) throw new Trouble('Claude is not signed in. Do that in the terminal first, and press again.', 'terminal')
       if (/trust/i.test(shown) && /❯.*\b(yes|no)\b/i.test(shown)) {
         if (!tried) {
           const said = await trustOwn(surroundings.own, folder, { shown: this.shown, write: (keys) => this.write(keys), goesOn: () => !this.ended })
@@ -83,7 +83,7 @@ export class ClaudeTerminal {
           await type('\x1b[B')
         }
         await type('\r')
-      } else if (/❯|Enter to/i.test(shown)) throw new Trouble('Claude wants to ask you something first. Start it once in the terminal, and press again.')
+      } else if (/❯|Enter to/i.test(shown)) throw new Trouble('Claude wants to ask you something first. Start it once in the terminal and answer it there, and press again.', 'terminal')
     }
   }
   write(keys: string): void {

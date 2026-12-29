@@ -18,6 +18,7 @@ import type { Found, SoundPrograms } from './sound-programs.ts'
 import { records, SoundRoom } from './sound-room.ts'
 import type { Store } from './store.ts'
 import type { Surroundings } from './terminal.ts'
+import { shorten } from './tool-words.ts'
 
 /** The first one that says what it is doing, which the text box needs. */
 const OLDEST = '2.1.295'
@@ -87,9 +88,9 @@ export function broken(store: Store): Partial<Record<What, Broken>> {
   const goesOn = last?.chat ? '' : 'The chat goes on as usual.'
   return { ...say('chat', 'The chat', 'The terminal is still there.'), ...say('voice', 'Dictating', goesOn), ...say('call', 'Calling', goesOn) }
 }
-/** For on the page, or null: only what worked before. What never did, for example with this subscription, only `health` says. */
-export const brokenWords = (store: Store): string | null => Object.values(broken(store)).filter(({ back }) => back)
-  .map(({ says, back }) => `${says.trim()} To go back to the last one that worked, on the machine that runs home base: ${back}`).join(' ') || null
+/** For on the page, or null: the chat, and what worked before. What else never did, for example with this subscription, only `health` says. */
+export const brokenWords = (store: Store): string | null => Object.entries(broken(store)).filter(([what, { back }]) => back || what === 'chat')
+  .map(([, { says, back }]) => says.trim() + (back ? ` To go back to the last one that worked, on the machine that runs home base: ${back}` : '')).join(' ') || null
 
 /** Milliseconds. Long enough to see whether it goes on listening, or stops by itself. */
 const SILENCE = 1500
@@ -197,7 +198,7 @@ export class ClaudeCheck {
     const last = await gone
     if (answer) return null
     if (await isSignedIn(file, env) === false) return undefined
-    return answer === null ? `It says: ${last.split('\n').pop() || 'nothing'}` : 'It gives no answer.'
+    return answer === null ? `It says: ${shorten(last.split('\n').pop()!, 500) || 'nothing'}` : 'It gives no answer.'
   }
 
   /** It listens to a moment of silence. */

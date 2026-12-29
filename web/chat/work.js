@@ -44,8 +44,10 @@ Object.assign(window, { chatWork: (/** @type {{ make: any, button: any, dialog: 
       const n = working_.filter((each) => each.kind === kind).length
       return n ? [`${n} ${one}${n > 1 ? 's' : ''}`] : []
     }
-    const [working, timers] = [[...count('helper', 'helper'), ...count('command', 'command')].join(' and '), count('timer', 'timer')]
-    summary.replaceChildren(...(working ? [make('i', { className: 'mark busy' })] : []), [...(working ? [`${working} at work`] : []), ...timers.map((words) => `${words} set`), ...(over ? [`${over} ${working ? '' : `helper${over > 1 ? 's' : ''} `}${all.some((one) => one.over && one.over !== 'done') ? 'ended' : 'done'}`] : [])].join(', '))
+    const chip = (/** @type {string} */ words, kind = '') => make('span', { className: `chip ${kind}` }, ...(kind === 'busy' ? [make('i', { className: 'mark busy' })] : []), words)
+    const ended = all.some((one) => one.over && one.over !== 'done')
+    summary.replaceChildren(...[...count('helper', 'helper'), ...count('command', 'command')].map((words) => chip(`${words} at work`, 'busy')),
+      ...count('timer', 'timer').map((words) => chip(`${words} set`)), ...(over ? [chip(`${over} ${ended ? 'ended' : 'done'}`)] : []))
     clocks = []
     list.replaceChildren(...all.map((work) => {
       if (work.kind === 'timer') return planned(work)

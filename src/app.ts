@@ -41,6 +41,8 @@ export interface Content {
   hint?: string
   /** Something that does not work now, shown on every page. */
   notice?: () => string | null
+  /** The section to use as long as that is so. */
+  instead?: () => string | null
   /** Small pages: how many there are. Without it, there is no place for them. */
   pages?: () => Promise<number>
 }
@@ -144,6 +146,7 @@ export function createApp(site: Site, store: Store, content: Content, log: (line
         ...(content.pages && { pages: await content.pages() }),
         ...(content.hint && { hint: content.hint }),
         notice: content.notice?.() ?? null,
+        ...(content.instead?.() && { instead: content.instead() }),
       }),
     },
     'POST /api/devices/add/confirm': { run: ({ session }) => rules.confirmAddOptions(session) },

@@ -25,6 +25,8 @@ terminal.loadAddon(fit)
 let state = null
 /** This page was opened for Claude's setting about voice. */
 let wantsSetting = false
+/** The chat is on, and this is only for what it cannot do. */
+let besides = false
 
 const { tell, here } = lib.connection('terminal', {
   opened: () => {
@@ -39,6 +41,8 @@ const { tell, here } = lib.connection('terminal', {
   },
   around: (/** @type {any} */ data) => {
     if (data.setting) wantsSetting = true
+    besides = data.besides === true
+    showBack()
     if (data.textSize) textSize(data.textSize)
   },
 })
@@ -149,6 +153,7 @@ const SETTING = {
 function showSetting() {
   const setting = state?.setting
   byId('setting').hidden = !setting
+  showBack()
   if (!setting) return
   const words = state?.status === 'ended' ? 'Claude has stopped. Go back, and open the setting again.' : SETTING[setting]
   if (byId('setting').querySelector('p').textContent !== words) byId('setting').querySelector('p').textContent = words
@@ -159,7 +164,9 @@ function showSetting() {
   byId('panel').hidden = true
 }
 byId('space').onclick = () => tell({ type: 'input', run: state?.run, data: ' ' })
-byId('back').onclick = () => around({ go: 'chat' })
+byId('back').onclick = byId('to-chat').onclick = () => around({ go: 'chat' })
+/** One way back: beside the setting it has a button of its own. */
+function showBack() { byId('to-chat').hidden = !besides || !byId('setting').hidden }
 
 /** @param {boolean} busy */
 function arrange(busy) {
@@ -293,7 +300,7 @@ function putBack(words) {
 }
 function enable() {
   const off = !here() || state?.status !== 'running'
-  for (const each of document.querySelectorAll('#keys [data-key], #say button, header button, #panel button'))
+  for (const each of document.querySelectorAll('#keys [data-key], #say button, #stop, #again, #panel button'))
     /** @type {HTMLButtonElement} */ (each).disabled = off || (saying > 0 && each.matches('#say button'))
   for (const each of document.querySelectorAll('#panel button')) /** @type {HTMLButtonElement} */ (each).disabled = !here()
   text.readOnly = saying > 0

@@ -40,7 +40,7 @@ Home base gives this to every Claude it starts that has tools: the chat, a call 
 | PreToolUse hook for Write and Edit, which only refuses | `[hidden: hetzner]` written back into a file, which would destroy the key there. Not when a command writes it |
 | prompt hook, and `@file` read by a tool instead | keys typed in the terminal, files named with @ |
 
-Beside what Claude reads: notes, lists and pages are not saved with a key in them ([knowledge.md](knowledge.md)), and what a tool answers to a button of its card is cleaned before the card gets it. What any tool says is cleaned before it is shown and kept in the conversation, also the error of a remote tool server. A key that such an error left in a conversation before 1.6 stays there; a new key makes it worthless.
+Beside what Claude reads: notes, lists and pages are not saved with a key in them ([knowledge.md](knowledge.md)), and what a tool answers to a button of its card is cleaned before the card gets it. What any tool says is cleaned before it is shown and kept in the conversation, also the error of a remote tool server and what Claude itself says when something went wrong. A key that such an error left in a conversation before 1.6 stays there; a new key makes it worthless.
 
 **On auto** the check of each step happens within the same requests to Anthropic as the conversation itself, so it sees what Claude sees. Tried once with the real 2.1.358: in no request a key, with a file that was read, a command and a tool server. Not tried: a real check, because the stand-in for Anthropic cannot give a verdict, and a helper on auto.
 
@@ -55,6 +55,7 @@ Claude then reads `[hidden: hetzner]`. Hidden is **every piece of 12 or more sig
 - a key in the report of a helper that keeps it in after being told eight times, or it would go on for ever: a helper that started it reads the key. The main conversation does not: there the prompt hook holds it back;
 - what a helper had said when an error of Anthropic cut it off, for the helper that started it (tried);
 - a key in a script for helpers that comes with a plugin (not tried);
+- up to 11 signs of a key where Claude Code itself cuts a text before our hooks see it, such as a very long line of a file (not tried);
 - a key in `CLAUDE.md` or a file it brings in: Claude Code reads those itself, and no hook sees it;
 - a key that Claude had read before you stored it. That is out: replace it at its maker.
 

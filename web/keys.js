@@ -53,9 +53,9 @@ function form(me, old, wanted) {
     return make('label', {}, label, input, ...help.map((text) => make('span', { className: 'soft' }, text)))
   }
   const kind = make('select', {}, ...Object.entries(KINDS).map(([value, { title }]) => make('option', { value }, title)))
-  const name = make('input', { ...plain, maxLength: 40, value: old?.name ?? wanted?.name ?? '' })
+  const name = make('input', { ...plain, value: old?.name ?? wanted?.name ?? '' })
   const value = make('textarea', { ...plain, className: 'key', rows: 2 })
-  const about = make('input', { ...plain, maxLength: 200, value: old?.about ?? wanted?.about ?? '' })
+  const about = make('input', { ...plain, value: old?.about ?? wanted?.about ?? '' })
   const to = make('input', { ...plain, inputMode: 'url' })
   const header = make('input', { ...plain })
   const before = make('input', { ...plain })

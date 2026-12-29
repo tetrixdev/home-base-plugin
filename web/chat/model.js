@@ -54,7 +54,7 @@ Object.assign(window, { chatModel: (/** @type {{ make: any, button: any, dialog:
           drawEfforts()
           pick()
         }))), efforts, ...(models.length ? [make('p', { className: 'soft' }, 'Harder thinking takes longer and uses more of your subscription.')] : []), button('Done', () => box.close(), 'main'))
-      box.classList.add('choices')
+      box.classList.add('choices', 'corner')
     },
   }
 } })

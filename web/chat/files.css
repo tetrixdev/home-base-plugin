@@ -1,26 +1,25 @@
-#say button#attach { border-color: transparent; background: none; }
 /* Nothing to write in, as in the archive. */
 #files:has(~ #say[hidden]) { display: none; }
 #files { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .5rem; }
-.attached { display: flex; align-items: center; gap: .5rem; flex: none; max-width: min(16rem, 80vw); padding: .3rem .3rem .3rem .4rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--bg); font-size: .85rem; line-height: 1.3; }
+.attached { display: flex; align-items: center; gap: .5rem; flex: none; max-width: min(16rem, 80vw); padding: .3rem .3rem .3rem .4rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--card); font-size: .75rem; line-height: 1.3; }
 .attached.failed { border-color: var(--bad); }
-.attached img { width: 2.75rem; height: 2.75rem; object-fit: cover; border-radius: .4rem; background: var(--card); }
+.attached img { width: 2.25rem; height: 2.25rem; object-fit: cover; border-radius: .4rem; background: var(--card); }
 .attached > span, .file > span { min-width: 0; }
 .attached > span > *, .file > span > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attached > span > .why { color: var(--bad); white-space: normal; }
-.attached > button { width: 2.75rem; min-height: 2.75rem; padding: 0; border-color: transparent; background: none; }
+.attached > button { width: var(--tap); min-height: var(--tap); padding: 0; border-color: transparent; background: none; }
 .attached progress { width: 7rem; height: .4rem; accent-color: var(--accent); }
-.attached b, .file b { flex: none; display: grid; place-items: center; min-width: 2.75rem; height: 2.75rem; padding: 0 .35rem; border-radius: .4rem; background: color-mix(in srgb, var(--accent) 18%, var(--card)); font-size: .72rem; font-weight: 600; }
+.attached b, .file b { flex: none; display: grid; place-items: center; min-width: 2rem; height: 2rem; padding: 0 .35rem; border-radius: .25rem; background: color-mix(in srgb, var(--accent) 18%, var(--card)); font-size: .625rem; font-weight: 600; }
 
 /* Its height is known before it is there, so nothing moves when it comes. */
-.picture { display: block; height: 11rem; min-width: 5rem; max-width: 88%; margin-bottom: .3rem; padding: 0; overflow: hidden; border-radius: .9rem; background: var(--card); }
+.picture { display: block; height: 11rem; min-width: 5rem; max-width: 100%; margin-bottom: .3rem; padding: 0; overflow: hidden; border-radius: .375rem; background: var(--card); }
 .picture img { display: block; height: 100%; max-width: 100%; object-fit: cover; }
-.file { display: flex; align-items: center; gap: .6rem; height: auto; max-width: min(20rem, 88%); margin-bottom: .3rem; padding: .4rem .8rem .4rem .4rem; text-align: left; font-size: .92rem; line-height: 1.3; }
+.file { display: flex; align-items: center; gap: .6rem; height: auto; max-width: min(20rem, 100%); margin-bottom: .3rem; padding: .3rem .7rem .3rem .3rem; border-radius: .375rem; text-align: left; font-size: .75rem; line-height: 1.3; }
 
-.handed p { margin: 0; font-size: .85rem; overflow-wrap: anywhere; }
+.handed p { margin: 0; font-size: .75rem; overflow-wrap: anywhere; }
 .handed.failed { padding: .6rem .8rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--card); }
 
-.dropping::after { content: 'Drop it here'; position: fixed; inset: .5rem; display: grid; place-items: center; border: 3px dashed var(--accent); border-radius: 1rem; background: color-mix(in srgb, var(--bg) 85%, transparent); font-size: 1.2rem; pointer-events: none; }
+.dropping::after { content: 'Drop it here'; position: fixed; inset: .5rem; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: .75rem; background: color-mix(in srgb, var(--bg) 85%, transparent); font-size: 1.2rem; pointer-events: none; }
 dialog.choices[open] { display: grid; gap: .5rem; }
 dialog.preview { width: min(60rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); }
 dialog.preview[open] { display: flex; flex-direction: column; }

@@ -23,3 +23,6 @@ On a server with containers, root would update itself and everyone's home base f
 
 ## What a signature does not cover
 That the version has no faults; the packages from npm and Ubuntu that it fetches, beyond the hashes in the lock file; the first install, which trusts what was downloaded; and a maker whose devices were taken over.
+
+## The public repository
+Every version there is one new commit on top of what is public, with exactly the files of the release. Never made anew, never a force push: `update` then finds commits that the newest version does not have, and refuses for good for everyone who installed before. Tried in a blind install.

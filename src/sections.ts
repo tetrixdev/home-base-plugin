@@ -41,6 +41,7 @@ export function sections(store: Store, given: Omit<Guarded, 'own'>, withChat: bo
       'markdown.js': web('chat/markdown.js'),
       'marked.js': new URL('marked.umd.js', file('marked')),
       'groups.js': web('chat/groups.js'),
+      'list.js': web('chat/list.js'),
       'work.js': web('chat/work.js'),
       'pane.js': web('chat/pane.js'),
       'drafts.js': web('chat/drafts.js'),

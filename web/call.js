@@ -43,8 +43,8 @@ function show(text, { doing = '', small = '', heard = '', buttons = [] } = {}) {
   }
 }
 
-/** @param {{ conversation: string, group?: string, folder?: string, mode?: string, model?: object }} where @param {Ask} ask @param {() => void} getPrograms @param {() => void} openSetting */
-export function call({ conversation, group, folder, mode, model }, ask, getPrograms, openSetting) {
+/** @param {{ conversation: string, group?: string, folder?: string, mode?: string, model?: object }} where @param {Ask} ask @param {() => void} getPrograms @param {() => void} openSetting @param {() => void} openTerminal */
+export function call({ conversation, group, folder, mode, model }, ask, getPrograms, openSetting, openTerminal) {
   if (current) return
   let ended = false
   let muted = false
@@ -74,7 +74,7 @@ export function call({ conversation, group, folder, mode, model }, ask, getProgr
     clearInterval(watch)
     void lock?.release?.().catch(() => {})
     current = null
-    show(why, { doing: 'bad', buttons: [...(offer === 'fetch' ? [button('Get them', () => { show(''); getPrograms() }, 'main')] : []), button('Close', () => show(''))] })
+    show(why, { doing: 'bad', buttons: [...(offer === 'fetch' ? [button('Get them', () => { show(''); getPrograms() }, 'main')] : []), ...(offer === 'terminal' ? [button('Open the terminal', () => { show(''); openTerminal() }, 'main')] : []), button('Close', () => show(''))] })
   }
   const mine = current = { end: () => end() }
 

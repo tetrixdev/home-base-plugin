@@ -311,7 +311,7 @@
       document.body.append(box)
       box.showModal()
     }
-    say.prepend(attach)
+    say.querySelector('textarea')?.before(attach)
     say.append(any, camera)
     document.addEventListener('paste', (event) => {
       const { files = [], types = [] } = event.clipboardData ?? {}

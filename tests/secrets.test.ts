@@ -311,6 +311,9 @@ test('a key is not kept in a box that can be read, and the refusal does not repe
     const [name, given] = fill(stands)
     for (const way of ['check', 'save'] as const) assert.throws(() => secrets[way](name, key, readLimits(given)), (error: Error) => /stands in "/.test(error.message) && !error.message.includes(stands.slice(0, 12)), `${box}, ${way}`)
   }
+  // Too much for a box is refused, and not cut: half a key would stay in it, which nobody knows as one.
+  for (const [box, most] of [['about', 200], ['before', 40], ['header', 60], ['variable', 60]] as const)
+    assert.throws(() => secrets.save('new', hex, readLimits({ ...limits, [box]: `${'x'.repeat(most - 10)}${hex}` })), /At most \d+ signs/)
   assert.deepEqual(secrets.list().map(({ name }) => name), ['other'])
   // Addresses are kept in small letters, and another key can have stood in a box before it was a key.
   secrets.save('capitals', mixed, readLimits(limits))

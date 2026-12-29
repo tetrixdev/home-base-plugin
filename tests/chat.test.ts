@@ -7,6 +7,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, test, type TestContext } from 'node:test'
 import { PAGES_FOLDER } from '../src/for-claude.ts'
 import { ChatPage } from './chat-page.ts'
+import type { Section } from '../src/app.ts'
+import type { Lends } from '../src/chat.ts'
 import { readLimits } from '../src/secrets.ts'
 import { SESSION_IDLE } from '../src/store.ts'
 import { Browser, LivePage, setUpHome, start, tempFolder, until, type Home, frameOf } from './helpers.ts'
@@ -167,6 +169,41 @@ test('a key in what a tool elsewhere says is not kept and reaches no page, also 
   assert.ok(!home.secrets.hider.findsIn(db.prepare('SELECT * FROM items').all().map((row) => Object.values(row).map(String))), 'kept')
 })
 
+test('a key in the words of Claude itself about what went wrong is not kept, also not a piece of it where they are cut', async (t) => {
+  const { home, page } = await begin(t)
+  const key = randomUUID()
+  home.secrets.save('hetzner', key, readLimits({ to: [], runs: true, variable: 'TOKEN' }))
+  // Each kind of note is cut somewhere else. The last of these: what it says at its end is more than home base keeps of that.
+  const cases: [string, number, number][] = [['warns', 290, 600], ['breaks', 590, 1000], ['ends', 290, 600], ['ends', 50, 1990]]
+  for (const [i, [how, before, after]] of cases.entries()) {
+    writeFileSync(join(home.userHome, 'complaint'), `${'x'.repeat(before)}${key}${'y'.repeat(after)}`)
+    page.say(`complains ${how}`)
+    await until(() => page.texts('note').length > i, how)
+    const note = page.texts('note')[i]!
+    assert.match(note, /[xy]{100}/)
+    for (const piece of [key.slice(0, 8), key.slice(-8)]) assert.ok(!note.includes(piece), `${how}: a piece of the key`)
+    await page.rest()
+  }
+  assert.ok(!home.secrets.hider.findsIn(page.messages), 'to a page')
+})
+
+test('a call is told of what was said before without the keys, also not a piece of one where a long message is cut', async (t) => {
+  let chat: Lends | undefined
+  const { home, page } = await begin(t, { change: (all: Section[]) => { chat = all.find(({ id }) => id === 'chat')!.live as unknown as Lends; return all } })
+  const key = randomUUID()
+  // Said before it was kept as a key. Of a long message the first 1200 signs go along.
+  page.say(`${'x'.repeat(1190)}${key}${'y'.repeat(2000)}`)
+  await page.sees('you said x')
+  await page.rest()
+  home.secrets.save('hetzner', key, readLimits({ to: [], runs: true, variable: 'TOKEN' }))
+  const lent = await chat!.lend(home.owner.id, page.conversation!, true, { group: null, folder: null, mode: null }, { hangUp: async () => {}, changed: () => {} })
+  assert.ok(typeof lent !== 'string', 'lent')
+  const told = lent.about.before
+  lent.hungUp(null)
+  assert.match(told, /Person: x{1190}\[hidden/)
+  assert.ok(!told.includes(key.slice(0, 8)), 'a piece of the key')
+})
+
 test('a server shows no card until that is allowed: the text of the tool, and nothing of its page', async (t) => {
   const { home, page } = await begin(t)
   page.say('garden')
@@ -252,37 +289,48 @@ test('said while Claude writes: it waits until it is read, can be taken back, an
 
 test('said while Claude works: read after the step, in the same turn, and only then does the page say so', async (t) => {
   const { home, page } = await begin(t)
-  page.say('takes 700')
+  const go = join(home.userHome, 'go')
+  page.say('holds 2')
   await until(() => page.state.doing === 'working')
+  const from = page.messages.length
   page.say('look at the roses too')
   page.say('/context')
-  const said = await until(() => page.all('user').find(({ text }) => text.startsWith('look')))
-  assert.equal(said.state, 'waiting')
-  await until(() => page.items.get(said.id).state === 'sent')
-  assert.equal(page.state.doing === 'idle', false, 'Claude is not done yet')
-  await page.sees('it took')
+  const said = await until(() => page.all('user').find(({ text, given }) => text.startsWith('look') && given))
+  await until(() => page.texts('user').includes('/context'))
+  assert.equal(page.items.get(said.id).state, 'waiting', 'Claude has it, and did not read it yet')
+  writeFileSync(go, '')
   await page.sees('you said /context')
+  // In the order in which the page was told, however quickly it went: read, then the rest of the answer, and only then done.
+  const told = page.messages.slice(from)
+  const isRead = told.findIndex(({ type, items }) => type === 'items' && items.some(({ id, state }: any) => id === said.id && state === 'sent'))
+  const answers = told.findIndex(({ type, items }) => type === 'items' && items.some(({ kind }: any) => kind === 'claude'))
+  const done = told.findIndex(({ type, doing }) => type === 'state' && doing === 'idle')
+  assert.ok(isRead >= 0 && isRead < answers && (done < 0 || answers < done), `Claude is not done yet: ${JSON.stringify([isRead, answers, done])}`)
   assert.deepEqual(read(home, 'picked up'), ['look at the roses too'])
-  assert.deepEqual(read(home, 'said'), ['takes 700', '/context'], 'a command is a turn of its own')
+  assert.deepEqual(read(home, 'said'), ['holds 2', '/context'], 'a command is a turn of its own')
   assert.deepEqual([...page.items.values()].sort((a, b) => a.place - b.place).map(({ kind }) => kind).join(' '), 'user tool user claude user claude', 'it stands where Claude read it')
 
   // Read already: then it cannot be taken back, and the page does not say that it was.
   await page.rest()
-  page.say('takes 500')
+  rmSync(go)
+  page.say('holds 1')
   await until(() => page.state.doing === 'working')
   page.say('just read this')
   const late = await until(() => page.all('user').find(({ text, state }) => text === 'just read this' && state === 'waiting'))
   page.act('cancel', { item: late.id, change: true })
   await until(() => page.messages.some(({ type }) => type === 'late'), 'it says that it is too late')
+  writeFileSync(go, '')
   await until(() => page.items.get(late.id)?.state === 'sent')
   assert.ok(!page.messages.some(({ type }) => type === 'back'))
   assert.deepEqual(read(home, 'picked up'), ['look at the roses too', 'just read this'])
   // One that a hook of the person drops does not wait for ever.
   await page.rest()
-  page.say('takes 500')
+  rmSync(go)
+  page.say('holds 1')
   await until(() => page.state.doing === 'working')
   page.say('forbidden words')
   await until(() => page.all('user').some(({ state }) => state === 'waiting'))
+  writeFileSync(go, '')
   await page.rest()
   assert.equal(page.all('user').find(({ text }) => text === 'forbidden words').state, 'unsent')
 })

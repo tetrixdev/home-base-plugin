@@ -65,6 +65,7 @@ const { tell, here } = lib.connection('chat', {
   // With the first ticket: what was being typed here before.
   around(/** @type {any} */ data) {
     if (data.voice) return dictate.receive(data.voice)
+    if (typeof data.showAway === 'boolean') groups.begin(data.showAway)
     if (!data.drafts || kept) return
     kept = true
     drafts.load(data.drafts)
@@ -86,9 +87,11 @@ function receive(message) {
     const { conversation, items, all, earlier, gone, missed } = message
     if (current !== undefined && (gone ?? conversation) !== current) return
     if (gone && !drafts.of(place()).sent) {
+      // What was typed waits there with it, as it can come back.
+      if (gone === deleted) return go(null)
       const typed = drafts.some(place())
       anew(gone)
-      return gone === deleted ? undefined : notice(`This conversation is not there any more: it was deleted elsewhere.${typed ? ' What you typed stands in a new one, and goes when you press Send.' : ''}`)
+      return notice(`This conversation is not there any more: it was deleted elsewhere.${typed ? ' What you typed stands in a new one, and goes when you press Send.' : ''}`)
     }
     // What is still on its way gets an answer of its own.
     if (gone && state) state = { ...state, conversation: null, doing: 'idle', call: false, afterCall: false, mode: '', work: [], team: false, worked: false }
@@ -139,6 +142,7 @@ function receive(message) {
     if (message.conversation === current) showDraft()
   }
   else if (message.type === 'refused') refused(message)
+  else if (message.type === 'deleted' && message.forGood) drafts.drop(message.conversation)
   // What is still on its way gets an answer of its own.
   else if (message.type === 'deleted' && drafts.some(message.conversation) && !drafts.of(message.conversation).sent) {
     const here = message.conversation === place()
@@ -171,7 +175,8 @@ function receive(message) {
   else if (message.type === 'allowed') groups.allowedDialog(message.rules)
   else if (message.type === 'usage') groups.usageDialog(message.usage)
   else if (message.type === 'found') groups.found(message)
-  else if (message.type === 'archived') groups.archiveDialog(message.conversations)
+  else if (message.type === 'archived') groups.archiveDialog(message.conversations, message.group)
+  else if (message.type === 'thrown') groups.thrown(message.all)
 }
 /** @param {Item} item */
 function put(item) {
@@ -350,7 +355,7 @@ function armed(id, card, whole, yes = []) {
   const row = card.querySelector('.row')
   const buttons = [...row.children]
   const where = () => {
-    if (asks.inert || document.body.classList.contains('covered') || document.querySelector('dialog')) return ''
+    if (asks.inert || document.body.matches('.covered, .drawer') || document.querySelector('dialog')) return ''
     const { left, top, width } = row.getBoundingClientRect()
     return `${left} ${top} ${width}`
   }
@@ -450,7 +455,6 @@ function showState() {
   const { doing, installed, signedIn } = state
   const works = (!state.conversation && !current && drafts.of('new').folder?.name) || state.folder
   const asking = [...shown.values()].some(isAsking)
-  byId('title').textContent = state.group.name
   byId('status').textContent = works
   byId('doing').hidden = !known || (doing === 'idle' && !inCall()) || (asking && doing !== 'stopping')
   const { about, lasts } = state.waits
@@ -463,8 +467,8 @@ function showState() {
     make('p', {}, 'Claude is not installed for the account that runs home base. On that machine, in a terminal of that account, run:'),
     make('pre', {}, 'curl -fsSL https://claude.ai/install.sh | bash'), button('Look again', () => tell({ type: 'look' }), 'main'),
   ] : signedIn === false ? [
-    make('p', {}, make('strong', {}, 'Claude is not signed in.'), ' Do that in the terminal: Claude asks for it there, with your own Claude account.'),
-    make('div', { className: 'row' }, button('Open the terminal', () => around({ go: 'terminal' }), 'main'), button('Look again', () => tell({ type: 'look' }))),
+    make('p', {}, make('strong', {}, 'Claude is not signed in.'), ' Do that in the terminal: Claude asks for it there, with your own Claude account. Then come back here.'),
+    make('div', { className: 'row' }, openTerminal(), button('Look again', () => tell({ type: 'look' }))),
   ] : [
     make('h1', {}, 'What can Claude do for you?'),
     make('p', {}, `Claude works in ${works} `, button('Another folder', folder.ask)),
@@ -649,8 +653,8 @@ function anew(key) {
   dictate.moved(key, 'new')
   if (here) go(null)
 }
-/** @param {{ conversation?: string, id?: string, unknown?: boolean, sure?: boolean, item?: number, why: string }} message */
-function refused({ conversation: key = '', id = '', unknown, sure, item = 0, why }) {
+/** @param {{ conversation?: string, id?: string, unknown?: boolean, sure?: boolean, item?: number, why: string, go?: string }} message */
+function refused({ conversation: key = '', id = '', unknown, sure, item = 0, why, go }) {
   // An answer to a question: its buttons work again.
   if (item) { replied.delete(item); return notice(why) }
   if (sure) doubted = drafts.of(key).text
@@ -658,11 +662,13 @@ function refused({ conversation: key = '', id = '', unknown, sure, item = 0, why
   // It never began or was deleted, so there is no tab for it.
   if (drafts.refused(key, id) && unknown) anew(key)
   if (here) showDraft()
-  notice(here ? why : `What you wrote in another conversation was not sent: ${why}`)
+  notice(here ? why : `What you wrote in another conversation was not sent: ${why}`, go)
 }
-/** @param {string} words */
-function notice(words) {
-  byId('notice').textContent = words
+/** For the few things that the chat cannot do. */
+const openTerminal = (className = 'main') => button('Open the terminal', () => around({ go: 'terminal' }), className)
+/** @param {string} words @param {string} [go] Where the person can do something about it. */
+function notice(words, go) {
+  byId('notice').replaceChildren(words, ...(go === 'terminal' ? [openTerminal()] : []))
   byId('notice').hidden = false
 }
 /** What the server took for a key. Sent again as it is, the person is sure. */
@@ -761,10 +767,10 @@ function open(id, group, at) {
   go(id, group, at)
   if (id === null && !touch) text.focus()
 }
-const groups = lib.chatGroups({ make, button, open, tell: (/** @type {any} */ message) => {
+const groups = lib.chatGroups({ make, button, openTerminal, open, inOrder, keep: (/** @type {boolean} */ showAway) => around({ showAway }), tell: (/** @type {any} */ message) => {
   if (!here()) return notice('No connection. Try again when it is back.')
   tell(message)
-  if (message.type === 'delete') drafts.drop(deleted = message.conversation)
+  if (message.type === 'delete') deleted = message.conversation
 }, shows: () => ({ id: current ?? null, group: state?.group.id ?? '', begins: current === null || (loaded && !state?.conversation) }) })
 const work = lib.chatWork({ make, button, dialog: groups.dialog, end: (/** @type {string} */ id) => here() ? tell({ type: 'end-work', conversation: current, work: id }) : notice('No connection. Try again when it is back.') })
 const pane = lib.chatPane({

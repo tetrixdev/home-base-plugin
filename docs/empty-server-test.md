@@ -97,14 +97,14 @@ Open with a phone the link, or scan the code, of `ssh -t hometest@SERVER home-ba
 |---|---|
 | Make a passkey on the phone | you see the chat |
 | Open the same link on another device | it says that the link does not work any more |
-| Small person at the top right, terminal: sign in to Claude there | `health` says "signed in" |
+| The chat says that Claude is not signed in. Press **Open the terminal**, sign in to Claude there, and press **← Chat** | the chat asks what Claude can do for you, and `health` says "signed in" |
 | Send "Write hello in hello.txt" | an answer comes, and the file is in `~/claude-workspace` |
 | Send a photo from the phone and ask what is on it | the answer is right |
 | Dictate one sentence | your words stand in the box; nothing is sent |
-| Look at the usage (`/usage` in the terminal). Call, and hang up at once. Look again | write both down: this is not known yet |
+| Look at the usage (`/usage` in the terminal: small person at the top right, Advanced). Call, and hang up at once. Look again | write both down: this is not known yet |
 | Call, ask "what is two plus three", listen, hang up | you hear the answer, and both sentences stand in the chat |
 | Hang up, and call again at once | the second call listens too; it does not stay at "Connecting" |
-| Send "Use the garden tool". Then, under Conversations, Outside tools, tick **May show cards** at garden, and send it again | the first time there are only words; the second time there is a button "Show what garden made of it" |
+| Send "Use the garden tool". Then, under the three dots at the top, Outside tools, tick **May show cards** at garden, and send it again | the first time there are only words; the second time there is a button "Show what garden made of it" |
 | Press that button | a window over the chat says "3 roses, watered 0 times" |
 | Press Water, and then Dig | it says "watered 1 times"; Dig is refused in words |
 | Press Look closer, and then Ask Claude | you see the whole address, and then the words, each with a button; nothing opens or is sent by itself |

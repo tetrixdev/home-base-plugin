@@ -77,7 +77,7 @@ export async function parts(store: Store): Promise<Part[]> {
   if (!file) all.push({ name: 'Claude Code', says: 'It is not here', fix: place === null ? ours : installerCommand })
   else if (!version) all.push({ name: 'Claude Code', says: 'It does not run', fix: `${typed(file)} doctor` })
   else if (tooOld(version)) all.push({ name: 'Claude Code', says: `${version} is too old for home base`, fix: `${typed(file)} update` })
-  else if (signedIn === false) all.push({ name: 'Claude Code', says: `${version}, not signed in to Claude yet. You can do that on the page of home base too, in the terminal there`, fix: `${typed(file)} auth login` })
+  else if (signedIn === false) all.push({ name: 'Claude Code', says: `${version}, not signed in to Claude yet. You can also do that on the page of home base`, fix: `${typed(file)} auth login` })
   else all.push({ name: 'Claude Code', says: `${version}${signedIn ? ', signed in' : ''}` })
   if (hooksOff(env)) all.push({ name: 'Keys', says: 'Your settings of Claude Code turn off all hooks (disableAllHooks), so what Claude reads in files is not looked through for your keys. What commands say still is. To have all of it, take that line out of', fix: join(env.CLAUDE_CONFIG_DIR || join(homeOf(env), '.claude'), 'settings.json') })
   if (!chatOn(store)) return all

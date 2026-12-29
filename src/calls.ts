@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { Call } from './call.ts'
-import type { Lends, Lent } from './chat.ts'
+import { goFor, type Lends, type Lent } from './chat.ts'
 import { Trouble } from './claude-terminal.ts'
 import type { Message, Page } from './live.ts'
 import type { Found } from './sound-programs.ts'
@@ -76,7 +76,7 @@ export class Calls {
         hangUp: () => this.#end(current),
         changed: (works, asks) => this.#tellWork(current, { works, asks }),
       })
-      if (typeof lent === 'string') throw new Trouble(lent)
+      if (typeof lent === 'string') throw new Trouble(lent, goFor(lent).go)
       current.lent = lent
       if (current.ending) return
       const call: Call = current.call = new Call({ ...lent.about, file, language: language === 'dutch' ? 'dutch' : 'english' }, programs, this.#surroundings, {

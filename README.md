@@ -5,6 +5,7 @@ Use Claude on a server or PC you own, from your phone and your other devices. Yo
 ## What you need
 - **Linux, or Windows with WSL.** It does not run on a Mac. Ubuntu 24.04 and later is what it is made for.
 - **Your own Claude subscription.** You sign in to Claude in Claude's own screen; home base uses the ordinary Claude Code of Anthropic.
+- **On a Linux desktop, something that can keep a passkey.** Chrome keeps it in Google Password Manager, when you are signed in to your Google account there. Firefox on Linux keeps none of its own: use a USB security key with a PIN, or a password manager with a browser extension that keeps passkeys.
 - git, and curl or wget. An ordinary account, not root.
 
 ## Install, in one of two ways
@@ -12,7 +13,7 @@ Use Claude on a server or PC you own, from your phone and your other devices. Yo
 
     git clone https://github.com/tetrixdev/home-base-plugin ~/home-base && ~/home-base/home-base install
 
-**Or ask Claude Code**, if you have it already. This plugin does all of it in conversation, and only runs the commands of this page. In a terminal:
+**Or ask Claude Code**, if you have it already. This plugin does all of it in conversation, and only runs the commands of this page. On Windows, Claude Code has to run inside WSL for this, not in Windows itself. In a terminal:
 
     claude plugin marketplace add https://github.com/tetrixdev/home-base-plugin
     claude plugin install home-base@home-base
@@ -22,6 +23,7 @@ Then start `claude` and ask it to "set up home base", "update home base", or "wh
 Either way, at the end it says what is left for you, in order, each with its command: usually the address, your passkey, and signing in to Claude. The passkey link works once, for 30 minutes.
 
 ## Not finished yet
+- **The layout of the chat is new in 1.7**: groups in a column beside it, tabs above it, and the terminal under Advanced. It was tried by hand with a made-up Claude only, and this version has not been through the full test yet.
 - **Calling and dictating** were tested with made-up speech only. A real call with a real account was not tested in this version.
 - **The chat** is off by default and for private use: Anthropic has not been asked yet whether a public project may have one. See [below](#the-chat).
 - **Notes and lists** are a prototype, and off.
@@ -77,7 +79,7 @@ In `~/home-base`:
 | `./home-base link` | a new link, as long as there is no passkey |
 | `./home-base reset` | lost your passkey: removes all passkeys, signs out every device and gives a new link. Run it in your own terminal. |
 | `./home-base claude off`, `claude on` | without or with the Claude page, after `./home-base install` |
-| `./home-base chat on`, `chat off` | a chat beside the terminal; then restart home base |
+| `./home-base chat on`, `chat off` | a chat in the place of the terminal; then restart home base |
 | `./home-base knowledge on`, `knowledge off` | notes, lists, recipes and small pages, in a database of their own; then restart home base. A prototype, see [docs/knowledge.md](docs/knowledge.md) |
 | `./home-base` | run it here instead, until Ctrl+C |
 | `./home-base address`, `address off` | what a web server needs; or back to this machine only |
@@ -94,9 +96,9 @@ Home base can give family or colleagues a container each, with a home base of th
 Installing home base for somebody else in another way, by hand or with a program: [docs/contract.md](docs/contract.md).
 
 ## The chat
-Off by default, and for private use only: Anthropic has not been asked yet whether a public project may have a chat screen of its own. `./home-base install --chat`, or `chat on`, puts it in the place of the terminal, which stays within reach through the small person at the top right.
+Off by default, and for private use only: Anthropic has not been asked yet whether a public project may have a chat screen of its own. `./home-base install --chat`, or `chat on`, puts it in the place of the terminal. You rarely need the terminal then: when you do, such as to sign in to Claude, the page says why and has a button to it, and there **← Chat** brings you back. You can also open it yourself: the small person at the top right, then **Advanced**.
 
-It is the same `claude` with your own account and settings, shown as messages. You see answers while they are written, can stop them, and answer Claude's questions on a card. You also see what Claude waits for and for how long and, folded, what it did and thought. Above the text box you see which helpers and commands run now, and can end them. A helper that is done stays there for two minutes with its result, and a card says which helper asks. Stop ends what Claude and its helpers do and says how many those are, but it does not end a command that Claude started in the background, unless Claude does not react within five seconds and has to be ended whole. Sign in to Claude in the terminal first.
+It is the same `claude` with your own account and settings, shown as messages. You see answers while they are written, can stop them, and answer Claude's questions on a card. You also see what Claude waits for and for how long and, folded, what it did and thought. Above the text box you see which helpers and commands run now, and can end them. A helper that is done stays there for two minutes with its result, and a card says which helper asks. Stop ends what Claude and its helpers do and says how many those are, but it does not end a command that Claude started in the background, unless Claude does not react within five seconds and has to be ended whole. If Claude is not signed in yet, the chat says so and has a button to where you do that.
 
 **Ask first or auto.** The button at the top right shows it, per conversation, and changes it at any moment, also for the helpers at work. *Auto*: Claude works on without asking you; Claude Code itself checks each step and holds back what looks dangerous, but it can miss something. *Ask first*: Claude asks you before it changes a file or runs a command. New conversations start in auto. If that is not possible with your account, model or gateway, Claude asks first and the conversation says so. Your own settings in Claude stay as they are.
 
@@ -106,17 +108,17 @@ It is the same `claude` with your own account and settings, shown as messages. Y
 
 **Pages.** Claude can show you a page that it made, such as a mock-up or a comparison. It stands beside the chat, or over it on a phone. At first its scripts do not run; **Run** lets them. It cannot see or press anything of the chat, but a page that runs can send out what is in it, so type no passwords in it.
 
-Under Conversations: **Usage** tells how much of your subscription is used, for the last five hours and the week. **Allowed** lists what you allowed in this conversation with "do not ask again", and takes it back.
+Under the three dots at the top: **Usage** tells how much of your subscription is used, for the last five hours and the week. **Allowed** lists what you allowed in this conversation with "do not ask again", and takes it back.
 
-**When Claude Code updates itself**, home base looks once whether the chat still works with the new version, and at night, between 3 and 5, whether dictating and calling do. That sends no message. What does not work any more is said at the top of the page and by `health`, with the command to go back to the last version that did.
+**When Claude Code updates itself**, home base looks once whether the chat still works with the new version, and at night, between 3 and 5, whether dictating and calling do. That sends no message. What does not work any more is said at the top of the page and by `health`, with the command to go back to the last version that did. If that is the chat, a button there opens the terminal, which goes on working.
 
 **Dictating.** Press the microphone beside the box, speak, and press again: the words come where the cursor is, and you send them yourself. Claude Code does the writing down, with your own subscription, so what you say goes to Anthropic; home base keeps no sound. It needs PulseAudio and arecord on the machine. `install --chat` and `update` see to that, and home base repairs them by itself when an upgrade of the system breaks them. If they are missing, a button gets them from Debian or Ubuntu, for home base alone and without `sudo`.
 
 **Calling Claude.** The telephone beside the microphone starts a call in the conversation that is open, with Claude Code's own voice call. What you ask, Claude does, and it asks first just as often as in that conversation. A question stands on the page with buttons; saying yes does not answer it. The bar shows what Claude heard and has **Mute**, **Stop** (only the work) and **Hang up**. After hanging up, work that was going on is finished. What you both say stands in the conversation; **Send as message** under words that Claude did not act on puts them in the text box, and what you type during a call goes to Claude after it. If you interrupt Claude, its whole answer stands there, also what you did not hear. Closing the page hangs up. It uses the same sound programs as dictating. **On a server** Claude Code first does nothing that is said aloud, because it cannot tell whether the machine is locked. The bar then says so and brings you to Claude's own setting for it; you press the key that turns it on, and Claude's warning stands beside it: anyone near your microphone can then have things done on that machine. One call at a time: a second one with the same account, also in a terminal elsewhere, may disturb the first.
 
-**Cards from tools.** Some tool servers that you connect to Claude Code bring a small page to show what they did. Allow that per server, under Conversations, Outside tools, **May show cards**. After that, a button under what the tool did shows its page. The page is locked in: it cannot see or press anything of the chat. By itself it can only read from its own server; for anything else you have to press in it first.
+**Cards from tools.** Some tool servers that you connect to Claude Code bring a small page to show what they did. Allow that per server, under the three dots at the top, Outside tools, **May show cards**. After that, a button under what the tool did shows its page. The page is locked in: it cannot see or press anything of the chat. By itself it can only read from its own server; for anything else you have to press in it first.
 
-**What is said is kept** in the data folder (`chat.sqlite`), so that every device shows the same after a reload or a restart. Conversations have tabs, in groups you name yourself, and several can be at work at once. Archive what you are done with; from the archive you can delete it. Claude keeps a copy of its own in `~/.claude`, which stays. A Yes on a card stops mistakes, not a Claude that was tricked: it runs as your account. Unlike the terminal, the chat does not ask whether you trust the folder it works in, whichever that is.
+**What is said is kept** in the data folder (`chat.sqlite`), so that every device shows the same after a reload or a restart. Conversations have tabs, in groups you name yourself, and several can be at work at once. Close what you are done with, or put a whole group away: both stay, and can come back. What you delete can be restored for 30 days, from **Recently deleted** at the bottom of the groups, and then it is gone. Claude keeps a copy of its own in `~/.claude`, which stays. A Yes on a card stops mistakes, not a Claude that was tricked: it runs as your account. Unlike the terminal, the chat does not ask whether you trust the folder it works in, whichever that is.
 
 ## Claude
 The page shows the ordinary `claude` program, running as your own account. If it is not installed or not signed in, the page says what to do. You sign in to Claude in Claude's own screen; home base does not read or keep that login.

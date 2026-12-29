@@ -645,8 +645,8 @@ export class Conversing {
     if (why === null || this.#run !== run || run.ending) return
     run.refuses = why !== '' && mode === 'default'
     if (!why) return
-    if (mode === 'default') return void this.#add({ kind: 'note', text: `Claude will not ask first here, so it gets no messages. Claude says: ${shorten(visible(why), 300)}` })
-    await this.#asksInstead(run, `Auto is not possible here, so Claude asks you first. Claude says: ${shorten(visible(why), 300)}`)
+    if (mode === 'default') return void this.#add({ kind: 'note', text: `Claude will not ask first here, so it gets no messages. Claude says: ${shorten(visible(this.#clean(why)), 300)}` })
+    await this.#asksInstead(run, `Auto is not possible here, so Claude asks you first. Claude says: ${shorten(visible(this.#clean(why)), 300)}`)
   }
   async #asksInstead(run: Run, note: string): Promise<void> {
     // Told already, or chosen meanwhile.
@@ -794,10 +794,10 @@ export class Conversing {
     if (given && given.kind === 'user') this.#change(given, turned(given, 'unsent'))
     if (busy && !this.#closed) {
       this.#record.mark(this.id, 'failed', true)
-      if (/No conversation found/.test(lastWords)) {
+      if (/No conversation found/.test(lastWords.slice(-2000))) {
         this.#record.setClaudeId(this.id, null)
         this.#add({ kind: 'note', text: 'Claude no longer has this conversation. Send again to go on here; Claude will not remember what was said above.' })
-      } else this.#add({ kind: 'note', text: `Claude stopped before it was done.${lastWords ? ` It said: ${shorten(lastWords, 500)}` : ''}` })
+      } else this.#add({ kind: 'note', text: `Claude stopped before it was done.${lastWords ? ` It said: ${shorten(this.#clean(lastWords).slice(-2000).trim(), 500)}` : ''}` })
     }
     this.#around.changed()
     if (run.stopped && !this.#closed) this.#goOn()
@@ -873,7 +873,7 @@ export class Conversing {
       // Which says that nobody can be asked; here somebody can, and NO_CHECK tells that.
       else if (frame.subtype === 'informational' && frame.tag === 'auto_mode_no_server_check') return
       else if (frame.subtype === 'informational' && (frame.level === 'warning' || frame.level === 'notice') && typeof frame.content === 'string') {
-        this.#add({ kind: 'note', text: shorten(visible(frame.content), 500) })
+        this.#add({ kind: 'note', text: shorten(visible(this.#clean(frame.content)), 500) })
         if (frame.prompt_submit_outcome && frame.prevent_continuation) run.held = true
       }
       else this.#works(run, frame)
@@ -1128,8 +1128,8 @@ export class Conversing {
       const item = part?.type === 'tool_result' && this.#record.byKey(this.id, `tool:${part.tool_use_id}`)
       const step = run.steps.get(part?.tool_use_id)
       if (run.steps.delete(part?.tool_use_id)) this.#around.changed()
-      // No hook changes an error of a remote tool: Claude stops there and never reads it, but it is kept and shown. Cleaned before it is cut, or half a key is left.
-      if (item && item.kind === 'tool') this.#change(item, { ...item, output: shorten(this.#around.surroundings.door.clean(outcome(part.content)), MAX_OUTPUT), state: part.is_error ? 'failed' : 'done', ...(step && { took: Math.round(this.#worked(run) - step.since) }) })
+      // No hook changes an error of a remote tool: Claude stops there and never reads it, but it is kept and shown.
+      if (item && item.kind === 'tool') this.#change(item, { ...item, output: shorten(this.#clean(outcome(part.content)), MAX_OUTPUT), state: part.is_error ? 'failed' : 'done', ...(step && { took: Math.round(this.#worked(run) - step.since) }) })
       const used = item && run.outside.get(part.tool_use_id)
       if (used && !part.is_error) void safely(() => this.#card(run, item.id, used, result))
       run.outside.delete(part.tool_use_id)
@@ -1158,11 +1158,15 @@ export class Conversing {
     this.#record.addCard(itemId, this.#around.surroundings.door.clean({ server: from.server, tool: from.tool, input, result, html }))
     this.#change(item, { ...item, card: from.server })
   }
+  /** Without the keys of the person. Always before anything is cut: of a key that is cut nobody sees that it is one. */
+  #clean(words: string): string {
+    return this.#around.surroundings.door.clean(words)
+  }
   /** Why it ended before it was done, for the person. Empty: it was done. */
   #why(run: Run, { is_error: failed, errors, result, terminal_reason: reason }: Frame): string {
     const given = !failed ? '' : typeof result === 'string' && result ? result : Array.isArray(errors) ? errors.join('\n') : ''
     const words = given || (ENDS[reason] ? `${ENDS[reason]}.` : '') || run.trouble || (failed ? 'something went wrong' : '')
-    return shorten(words.replace(/^API Error: /, ''), 1000)
+    return shorten(this.#clean(words).replace(/^API Error: /, ''), 1000)
   }
   #done(run: Run, frame: Frame): void {
     // Called an error, but it only says that auto held back a step. The step itself tells that, and Claude answered.

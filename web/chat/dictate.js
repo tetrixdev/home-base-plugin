@@ -86,7 +86,7 @@ Object.assign(window, { chatDictate: (/** @type {{ make: any, button: any, aroun
     if (trust && doing !== 'writing') asks = trust
     if (doing !== 'off') return sayDoing()
     if (ready) return show('The sound programs are there. Press the microphone to dictate.', button('Close', () => show('')))
-    if (why) return show(why, ...(offer === 'fetch' ? [button('Get them', () => around({ voice: 'fetch' }), 'main')] : []), button('Close', () => show('')))
+    if (why) return show(why, ...(offer === 'fetch' ? [button('Get them', () => around({ voice: 'fetch' }), 'main')] : []), ...(offer === 'terminal' ? [button('Open the terminal', () => around({ go: 'terminal' }), 'main')] : []), button('Close', () => show('')))
     show('')
   }
   return {

@@ -1,24 +1,23 @@
 /* Beside the chat, or over it. The room at the top right is for the button of the page around us. */
-#pane { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
-#pane header { display: block; flex: none; min-height: 3.3rem; padding: .4rem var(--corner, 3.5rem) .4rem .8rem; line-height: 1.3; }
+#pane { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--bg); }
+#pane header { display: block; flex: none; min-height: 41px; padding: 6px var(--corner, 2.9rem) 6px .75rem; font-size: .75rem; line-height: 1.3; }
 #pane header > strong, #pane header > small { display: block; }
 #pane header > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #pane header .row { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .3rem; }
-#pane header button { width: auto; padding: 0 .9rem; border-color: var(--line); }
+#pane header button { border: 1px solid var(--line); min-height: max(1.75rem, var(--tap) - .5rem); }
 #pane header > button { margin-top: .3rem; }
 #pane header.short { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 #pane header.short > button { margin: 0; }
-#pane header button.main { background: var(--accent); border-color: transparent; }
+#pane header button.main { background: var(--strong); border-color: transparent; }
 body.covered > :not(#pane, dialog) { visibility: hidden; }
 body.beside { padding-right: 40vw; }
 body.listed #work { display: none; }
 body.beside > header { padding-right: .4rem; }
 body.beside #pane { left: 60vw; border-left: 1px solid var(--line); }
-#team { position: relative; }
-#team .mark { position: absolute; top: .35rem; right: .3rem; }
+#team .mark { position: absolute; top: -.1rem; right: -.1rem; }
 
-.overview { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: .4rem .9rem 1.5rem; }
-.overview h2 { margin: 1rem 0 .3rem; }
+.overview { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: .4rem .75rem 1.5rem; font-size: .75rem; line-height: 1rem; }
+.overview h2 { margin: 1rem 0 .3rem; font-size: .625rem; font-weight: 600; letter-spacing: .025em; text-transform: uppercase; color: var(--soft); }
 .overview p { margin: 0; }
 /* All of this only in here: other windows of the chat have rows and bars too, such as Usage. */
 .overview .item { display: flex; align-items: center; gap: .6rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
@@ -29,8 +28,8 @@ body.beside #pane { left: 60vw; border-left: 1px solid var(--line); }
 .overview .item.asks { border-left: 3px solid var(--accent); padding-left: .6rem; }
 .overview .item.asks + button { margin-top: .5rem; }
 .overview .item.failed small, .overview .item.cut small { color: var(--bad); }
-.overview .item time { flex: none; color: var(--soft); font-size: .85rem; font-variant-numeric: tabular-nums; }
-.overview .bar { display: flex; align-items: center; gap: .6rem; height: 1.6rem; font-size: .85rem; }
+.overview .item time { flex: none; color: var(--soft); font-size: .625rem; font-variant-numeric: tabular-nums; }
+.overview .bar { display: flex; align-items: center; gap: .6rem; height: 1.6rem; font-size: .6875rem; }
 .overview .bar > span { flex: 0 0 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .overview .bar > div { position: relative; flex: 1; height: .8rem; border-radius: .2rem; background: var(--line); overflow: hidden; }
 .overview .bar i { position: absolute; top: 0; bottom: 0; background: var(--accent); opacity: .65; }
@@ -44,7 +43,7 @@ body.beside #pane { left: 60vw; border-left: 1px solid var(--line); }
 /* As a browser shows a page that says nothing of its colours. */
 #pane iframe { flex: 1; width: 100%; border: 0; background: Canvas; }
 
-.shown-page { display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--card); }
+.shown-page { display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--card); font-size: .75rem; }
 .shown-page div { flex: 1; min-width: 0; }
 .shown-page div > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-choice { max-width: 34rem; }

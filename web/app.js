@@ -7,7 +7,9 @@ import { fetchPrograms, hangUp, voice } from './voice.js'
 
 /** @typedef {{ id: string, name: string, createdAt: number, current: boolean }} Device */
 /** A computer that a phone let in. @typedef {{ id: string, browser: string, address: string | null, startedAt: number, by: string, current: boolean }} Computer */
-/** @typedef {{ sections: { id: string, title: string, frame: string }[], localOnly: boolean, devices: Device[], computers: Computer[], keys: boolean, pages?: number, hint?: string, notice?: string | null, address?: string }} Me */
+/** @typedef {{ sections: { id: string, title: string, frame: string }[], localOnly: boolean, devices: Device[], computers: Computer[], keys: boolean, pages?: number, hint?: string, notice?: string | null, instead?: string, address?: string }} Me */
+/** With the chat on, the terminal is only for what the chat cannot do. @param {Me} me @param {string} id */
+const isAdvanced = (me, id) => id === 'terminal' && me.sections.some((one) => one.id === 'chat')
 
 const { startRegistration, startAuthentication, browserSupportsWebAuthn } = /** @type {any} */ (window).SimpleWebAuthnBrowser
 const byId = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id))
@@ -361,6 +363,7 @@ async function home(me, open, wanted) {
   if (open === 'keys' && me.keys) return await keysScreen(me, wanted)
   if (!section || open === 'devices') return devicesScreen(me)
   const { id, title, frame } = section
+  besides = isAdvanced(me, id)
   // Home base was updated: a page never goes on with files of another version.
   if (!frame.startsWith(here)) return location.reload()
   last = id
@@ -378,7 +381,7 @@ async function home(me, open, wanted) {
     drawing('0 0 24 24', { circle: { cx: '12', cy: '8', r: '4' }, path: { d: 'M4 20.5c1-4 4-6 8-6s7 2 8 6' } }))
   account.setAttribute('aria-label', 'Devices and signing out')
   const pages = me.pages ? [make('button', { type: 'button', id: 'to-pages', onclick: () => show('pages') }, 'Pages')] : []
-  corner = me.pages ? '7.75rem' : '3.5rem'
+  corner = me.pages ? '6.5rem' : '2.9rem'
   page.replaceChildren(iframe, ...pages, account)
   framed = { id, window: iframe.contentWindow, ticket }
 }
@@ -400,6 +403,8 @@ let corner = '3.5rem'
 let framed = null
 /** The terminal is opened for Claude's setting about voice, and not for the person's own conversation there. */
 let forSetting = false
+/** The section now shown is not the one that people use, so there has to be a way back in it. */
+let besides = false
 addEventListener('message', async ({ source, data }) => {
   const from = framed
   if (!from || source !== from.window || !data || typeof data !== 'object') return
@@ -410,7 +415,7 @@ addEventListener('message', async ({ source, data }) => {
       const { ticket, files } = await (early ?? ask(`sections/${from.id}/ticket`, {}))
       // Home base was updated while this page was open. What was typed in the chat is kept, in the terminal it is not.
       if (files !== here && from.id === 'chat') return location.reload()
-      from.window.postMessage({ ticket, corner, setting: from.id === 'terminal' && forSetting, textSize: Number(localStorage.getItem('textSize')) || undefined, drafts: from.id === 'chat' ? savedDrafts() : undefined }, '*')
+      from.window.postMessage({ ticket, corner, setting: from.id === 'terminal' && forSetting, besides, textSize: Number(localStorage.getItem('textSize')) || undefined, showAway: localStorage.getItem('showAway') === 'true', drafts: from.id === 'chat' ? savedDrafts() : undefined }, '*')
     } catch (error) {
       if (error instanceof ServerError && (error.status === 401 || error.status === 403)) await show()
       // Otherwise the section says that there is no connection, and asks again.
@@ -420,7 +425,7 @@ addEventListener('message', async ({ source, data }) => {
   if (data.newer) location.reload()
   const back = (/** @type {object} */ message) => from.window.postMessage(message, '*')
   if (from.id === 'chat' && typeof data.voice === 'string') voice(data, ask, back)
-  if (from.id === 'chat' && typeof data.call === 'string') call({ conversation: data.call, group: data.group, folder: data.folder, mode: data.mode, model: data.model }, ask, () => void fetchPrograms(ask, back), () => { forSetting = true; void show('terminal') })
+  if (from.id === 'chat' && typeof data.call === 'string') call({ conversation: data.call, group: data.group, folder: data.folder, mode: data.mode, model: data.model }, ask, () => void fetchPrograms(ask, back), () => { forSetting = true; void show('terminal') }, () => void show('terminal'))
   if (from.id === 'chat' && typeof data.file === 'string') await files(data, (message) => from.window.postMessage(message, '*'))
   // What is being typed, for after a reload or when the phone threw the page away. Gone when it is sent, and at signing out.
   if (from.id === 'chat' && typeof data.key === 'string' && 'draft' in data) {
@@ -431,6 +436,7 @@ addEventListener('message', async ({ source, data }) => {
   }
   if (from.id === 'chat' && data.needsKey && typeof data.needsKey.name === 'string') await show('keys', { name: data.needsKey.name, about: String(data.needsKey.about ?? '') })
   if (data.go === 'terminal' || data.go === 'chat') await show(data.go)
+  if (from.id === 'chat' && typeof data.showAway === 'boolean') localStorage.setItem('showAway', String(data.showAway))
   if (typeof data.textSize === 'number') localStorage.setItem('textSize', String(data.textSize))
   if (typeof data.typing === 'boolean') document.body.classList.toggle('typing', data.typing)
   // One of our own pages. Opening it changes nothing: that takes a press in it.
@@ -506,10 +512,12 @@ export const day = (time) => new Date(time).toLocaleDateString(undefined, { day:
 /** @param {Me} me */
 function devicesScreen(me) {
   const message = messageLine()
+  const place = (/** @type {Me['sections'][number]} */ { id, title }) =>
+    make('button', { type: 'button', onclick: () => show(id) }, id === (last || me.sections[0]?.id) ? `← ${title}` : title)
+  const advanced = me.sections.filter(({ id }) => isAdvanced(me, id))
   page.className = ''
   page.replaceChildren(
-    ...(me.sections.length || me.pages !== undefined ? [make('div', { className: 'row places' }, ...me.sections.map(({ id, title }) =>
-      make('button', { type: 'button', onclick: () => show(id) }, id === (last || me.sections[0]?.id) ? `← ${title}` : title)),
+    ...(me.sections.length || me.pages !== undefined ? [make('div', { className: 'row places' }, ...me.sections.filter(({ id }) => !isAdvanced(me, id)).map(place),
       ...(me.pages !== undefined ? [make('button', { type: 'button', onclick: () => show('pages') }, 'Pages')] : []),
       ...(me.keys ? [make('button', { type: 'button', onclick: () => show('keys') }, 'Keys')] : []))] : []),
     make('h1', {}, 'Devices'),
@@ -548,6 +556,9 @@ function devicesScreen(me) {
         sessionStorage.removeItem('last')
         await show()
       }, '')),
+    ...(advanced.length ? [make('details', { className: 'advanced', open: advanced.some(({ id }) => id === last) }, make('summary', {}, 'Advanced'),
+      make('p', {}, 'The terminal shows Claude Code itself, as it is on the machine. You rarely need it: when you do, home base says why and brings you there.'),
+      make('div', { className: 'row' }, ...advanced.map(place)))] : []),
     ...(me.address ? [make('p', { className: 'soft hint' }, `Home base sees you at the address ${me.address}.`)] : []),
     ...(me.hint ? [make('p', { className: 'soft hint' }, me.hint)] : []))
 }
@@ -676,11 +687,11 @@ function removeDialog(me, device) {
   const dialog = openDialog(`Remove ${device.name}?`, steps)
 }
 
-/** Stays away once it was closed, until there is something else to tell. @param {string} words */
-function tellNotice(words) {
+/** Stays away once it was closed, until there is something else to tell. @param {string} words @param {{ id: string, title: string }} [instead] What can be used meanwhile. */
+function tellNotice(words, instead) {
   const line = byId('notice')
   line.hidden = !words || localStorage.getItem('noticed') === words
-  line.replaceChildren(words, make('button', { type: 'button', onclick: () => { localStorage.setItem('noticed', words); line.hidden = true } }, 'Close'))
+  line.replaceChildren(words, ...(instead ? [make('button', { type: 'button', className: 'main', onclick: () => show(instead.id) }, `Open the ${instead.title.toLowerCase()}`)] : []), make('button', { type: 'button', onclick: () => { localStorage.setItem('noticed', words); line.hidden = true } }, 'Close'))
 }
 
 /** @param {string} [open] The section to show, when signed in. @param {{ name: string, about: string }} [wanted] The key that Claude asks for. @returns {Promise<void>} */
@@ -698,7 +709,7 @@ export async function show(open, wanted) {
     if (empty) return link ? setupScreen(link) : emptyScreen()
     // At an own address the server only says whether this one link works.
     if (link && canLink && (await ask('setup/check', { link })).works) return setupScreen(link)
-    tellNotice(me?.notice ?? '')
+    tellNotice(me?.notice ?? '', (open ?? last) === me?.instead ? undefined : me?.sections.find((/** @type {Me['sections'][number]} */ { id }) => id === me.instead))
     const allow = hash.get('allow')
     if (allow && canLink && !moved) return await allowScreen(allow, Boolean(me))
     if (me) {

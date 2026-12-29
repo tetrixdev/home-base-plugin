@@ -6,7 +6,7 @@ import { createApp } from './app.ts'
 import { mayShowLink, terminalOnly } from './link-output.ts'
 import { checkChosenFolder, checkLength, localhostPort, makeSocketFolder, proxySocket, SOCKET, socketFolder, type Listener } from './listen.ts'
 import { clash, command as rootCommand, forget, freeRoot, setWish, STILL_APPROVES, switchedOn, wish } from './containers.ts'
-import { brokenWords, ClaudeCheck } from './claude-code.ts'
+import { broken, brokenWords, ClaudeCheck } from './claude-code.ts'
 import { dropOldCopy } from './data-copy.ts'
 import { Door, MAX_HOOK } from './door.ts'
 import { trouble } from './health.ts'
@@ -77,7 +77,7 @@ async function runIn(folder: string, args: string[]): Promise<number> {
   reset                             lost your passkey: start over with a new one
   address [... | off]               the address, and what a web server needs for it
   claude on | claude off            with or without the Claude page
-  chat on | chat off                a chat beside the terminal on that page; for private use only
+  chat on | chat off                a chat in the place of the terminal; for private use only
   containers [people.example.org | off]
                                     containers for other people on this server
   busy                              is Claude at work now? Exit 0: yes
@@ -323,7 +323,7 @@ To let this folder take over from that one, with its data: ./home-base install -
       routes: { ...(secrets && keyRoutes(secrets)), ...(room && pageRoutes(room.ready)) },
       ...(room && { pages: room.pages }),
       ...(!withClaude && { hint: CLAUDE_IS_OFF }),
-      ...(check && { notice: () => brokenWords(store) }),
+      ...(check && { notice: () => brokenWords(store), instead: () => broken(store).chat ? 'terminal' : null }),
     }, site.localOnly ? undefined : (line) => console.log(`${new Date().toISOString().slice(0, 19).replace('T', ' ')} UTC  ${line}`))
     opened.serve(app)
     // It runs, so if it came by an update there is no way back any more: what the person does from now on would get lost.

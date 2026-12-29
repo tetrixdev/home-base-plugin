@@ -39,19 +39,25 @@ const LONGEST = 20_000
 /** Bytes of an answer, which are looked through in one go. */
 const MOST = 64 * 1024 * 1024
 const MOST_ADDRESSES = 10
-const text = (value: unknown, most: number) => (typeof value === 'string' ? value.trim().slice(0, most) : '')
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+/** Refused and not cut: of a key that is cut nobody sees that it is one. */
+const fits = (box: string, value: string, most: number) => {
+  if (value.length > most) throw new Refusal(400, `At most ${most} signs in "${box}".`)
+  return value
+}
 /** Only on this machine itself a request may go without encryption. */
 const HERE = /^(localhost|127\.0\.0\.1)(:\d+)?$/
 const PLACE = 'the page Keys of home base'
 
 /** What a person filled in, or a refusal that says what is wrong with it. */
 export function readLimits(given: any): Limits {
-  const to = (Array.isArray(given?.to) ? given.to : []).map((each: unknown) => text(each, 200).toLowerCase().replace(/^https:\/\//, '').replace(/\/.*$/, '').replace(/:443$/, '')).filter(Boolean)
+  const to = (Array.isArray(given?.to) ? given.to : []).map((each: unknown) => text(each).toLowerCase().replace(/^https:\/\//, '').replace(/\/.*$/, '').replace(/:443$/, '')).filter(Boolean)
   for (const each of to) if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/.test(each)) throw new Refusal(400, `"${each}" is not an address. Use one like api.example.org`)
   if (to.length > MOST_ADDRESSES || to.some((each: string) => each.length > 100)) throw new Refusal(400, `At most ${MOST_ADDRESSES} addresses, of 100 signs each.`)
   const limits = {
-    about: text(given?.about, 200), to, header: text(given?.header, 60) || 'Authorization', before: typeof given?.before === 'string' ? given.before.slice(0, 40) : 'Bearer ',
-    writes: given?.writes === true, runs: given?.runs === true, variable: text(given?.variable, 60),
+    about: fits('What you use it for', text(given?.about), 200), to, header: fits('Header', text(given?.header), 60) || 'Authorization',
+    before: fits('Before the key', typeof given?.before === 'string' ? given.before : 'Bearer ', 40),
+    writes: given?.writes === true, runs: given?.runs === true, variable: fits('Variable for commands', text(given?.variable), 60),
   }
   if (!/^[\w-]+$/.test(limits.header) || /[^\x20-\x7e]/.test(limits.before) || /^(host|cookie|content-length|transfer-encoding|connection)$/i.test(limits.header)) throw new Refusal(400, 'This header is not possible.')
   if (limits.runs && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(limits.variable)) throw new Refusal(400, 'Give the variable in which commands expect the key, such as GH_TOKEN.')

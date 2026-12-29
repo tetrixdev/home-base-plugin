@@ -243,6 +243,8 @@ async function turn({ text, said }) {
   }
   else if (word === 'question') { const answers = await uses('AskUserQuestion', QUESTIONS, '', { asks: true }); if (answers) await writes(`answers ${answers}`) }
   else if (word === 'tools') { for (let i = 1; i <= Number(number); i++) await uses('Bash', { command: `echo ${i}` }, i === 2 ? 'broken' : `out ${i}`); await writes('all steps done') }
+  // A step that lasts until so many messages wait, and the test lets it go on.
+  else if (word === 'holds') { await uses('Bash', { command: 'wait' }, 'heard', { after: (async () => { while (queue.length < Number(number) || !existsSync(join(home, 'go'))) await wait(5) })() }); await writes('it took') }
   else if (word === 'takes') { await uses('Bash', { command: 'sleep' }, 'slept', { lasts: Number(number) }); await writes('it took') }
   else if (word === 'recovers') { fails(); await writes('done after all') }
   else if (word === 'helper') { await uses('Read', { file_path: '/inside' }, 'secret of the helper', { inside: 'toolu_x' }); await writes('helped') }
@@ -316,6 +318,14 @@ async function turn({ text, said }) {
   else if (word === 'askslater') { out({ type: 'system', subtype: 'task_started', task_id: 'beside', task_type: 'local_agent', description: 'Water the tulips', is_backgrounded: true })
     void uses('Bash', { command: 'touch late.txt' }, 'made', { asks: true, inside: 'toolu_x', extra: { agent_id: 'beside' } }).then((made) => log('helper', made)) }
   else if (word === 'hang') await new Promise(() => setInterval(() => {}, 1000))
+  // Its own words about what went wrong, in each of the ways it has for them.
+  else if (word === 'complains') {
+    const words = readFileSync(join(home, 'complaint'), 'utf8')
+    if (number === 'ends') return void process.stderr.write(words, () => process.exit(3))
+    if (number === 'breaks') return result({ subtype: 'error_during_execution', is_error: true, terminal_reason: 'api_error', errors: [words] })
+    out({ type: 'system', subtype: 'informational', level: 'warning', content: words })
+    await writes('complained')
+  }
   else if (word === 'die') { process.stderr.write('out of memory\n'); process.exit(3) }
   else if (word === 'fail') {
     fails()

@@ -2,7 +2,7 @@
 body { height: 100dvh; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
 #bar { display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding: 0 .4rem 0 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
 /* The same place as on the other pages. */
-#bar #account { position: static; flex: none; height: 2.75rem; color: inherit; }
+#bar #account { position: relative; top: 0; right: 0; flex: none; }
 #bar #all { display: grid; place-items: center; width: 3rem; height: 3rem; margin-left: -1rem; flex: none; color: inherit; text-decoration: none; font-size: 1.3rem; }
 #bar strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #state { flex: none; font-size: .85rem; color: var(--soft); }

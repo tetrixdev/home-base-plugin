@@ -156,7 +156,7 @@ class Voice {
     if (!file) throw new Trouble('Claude is not installed on the machine that runs home base.')
     const programs = this.#programs.find()
     if (!programs) throw new Trouble('To hear you, Claude needs PulseAudio and arecord on the machine that runs home base. Home base can get them from that system’s own supplier, for itself alone. They take about 20 MB there.', 'fetch')
-    if (look && await isSignedIn(file, env) === false) throw new Trouble('Claude is not signed in. Do that in the terminal first, and press again.')
+    if (look && await isSignedIn(file, env) === false) throw new Trouble('Claude is not signed in. Do that in the terminal first, and press again.', 'terminal')
     return { file, programs }
   }
   async #ready(turn: Turn, language: Language): Promise<Dictation> {

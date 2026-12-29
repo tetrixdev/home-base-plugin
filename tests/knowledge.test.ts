@@ -281,6 +281,32 @@ test('nothing is saved with a key in it by the command, of Claude or of the pers
   await running.ended
 })
 
+test('a backup with more in it than home base takes at once is put back by Claude, and a key at its end is still found', async (t) => {
+  const { login, folder, open } = await database(t, 'Owner', false)
+  symlinkSync(PROGRAMS, join(folder, 'postgres-programs'))
+  const store = new Store(folder)
+  const [secrets, key] = [new Secrets(store), `K9${randomUUID()}`]
+  secrets.save('hetzner', key, readLimits({ to: [], runs: true, variable: 'TOKEN' }))
+  const door = await Door.open(secrets)
+  t.after(async () => { await door.close(); store.close() })
+  const { env } = door.pass({ PATH: process.env.PATH, HOME: folder })
+  const said = async (args: string) => { const ran = cli(t, folder, args, { more: { HOME_BASE_KEYS: env.HOME_BASE_KEYS!, HOME_BASE_KEYS_CODE: env.HOME_BASE_KEYS_CODE! } }); await ran.ended; return ran.output().trim() }
+  writeFileSync(join(folder, 'postgres/login'), JSON.stringify(login))
+  // More rows than are looked through in one go, and then 78 MB of history in one go, where the door takes 64.
+  await straight(login.own, `insert into item (kind, title) select 'note', 's' || g from generate_series(1, 100) g`)
+  await straight(login.own, `insert into item (kind, title, text) select 'note', 'n' || g, repeat('漢字かなの庭の薔薇', 32000) from generate_series(1, 30) g`)
+  await straight(login.own, `update item set text = text || '.' where id > 100`)
+  const clean = await said('knowledge backup')
+  await straight(login.own, `insert into item (kind, title) values ('note', '${key}')`)
+  const withKey = await said('knowledge backup')
+  assert.equal(await said(`knowledge restore ${clean} own`), '{"restored":"own"}')
+  assert.equal(await open(login).count('own', 'note'), 130)
+  const back = await said(`knowledge restore ${withKey} own`)
+  assert.match(back, /^{"restored":"own","keys":"Keys of the person stand in it: \\"hetzner\\" in item 131, title; \\"hetzner\\" in the history\. /)
+  assert.ok(!back.includes(key))
+  assert.equal(await open(login).count('own', 'note'), 131)
+})
+
 test('knowledge: newer programs that do not run make place for the ones from before', async (t) => {
   const folder = tempFolder(t)
   const programs = join(folder, 'programs')
