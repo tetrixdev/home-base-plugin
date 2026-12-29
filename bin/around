@@ -1,0 +1,67 @@
+#!/bin/bash
+# Claude Code starts every shell command as:  around '<the command>'  (CLAUDE_CODE_SHELL_PREFIX).
+# What the command says goes to home base, which sends it back without keys: see `clean` in src/door.ts.
+# Only bash and cat, because this is done for every command. If it cannot be checked, it is not shown.
+mark="end-of-command-$$-$RANDOM$RANDOM$RANDOM$RANDOM"
+unseen='[Not shown: home base could not look for keys in this. Is it still running?]'
+exec {shown}>&1 {errors}>&2
+
+# way <where to show it>: sets `to` to write to, `rest` for what comes after the command itself, and `reader`.
+way() {
+  local both from main
+  exec {both}<> <(:); exec {from}< "/proc/self/fd/$both" {to}> "/proc/self/fd/$both" {both}>&-
+  if { exec {rest}<> "/dev/tcp/127.0.0.1/$HOME_BASE_KEYS_CLEAN" && exec {main}<> "/dev/tcp/127.0.0.1/$HOME_BASE_KEYS_CLEAN"; } 2>/dev/null; then
+    printf '%s rest %s\n' "$HOME_BASE_KEYS_CODE" "$mark-$1" >&"$rest"
+    printf '%s main %s\n' "$HOME_BASE_KEYS_CODE" "$mark-$1" >&"$main"
+    # These end when there is nothing more to read, not by the signal that ends the command. Without home base the command goes on unheard.
+    ( trap '' TERM INT HUP; exec {to}>&- {rest}<&- {shown}>&- {errors}>&- >/dev/null 2>&1
+      cat <&"$from" >&"$main"; cat <&"$from"; printf %s "$mark-$1" >&"$main" ) &
+    ( trap '' TERM INT HUP; exec cat <&"$main" >&"$1" {main}<&- {from}<&- {to}>&- {rest}<&- {shown}>&- {errors}>&- 2>/dev/null ) &
+    reader=$!
+    exec {main}<&-
+  else
+    echo "$unseen" >&"$1"
+    ( trap '' TERM INT HUP; exec cat <&"$from" >/dev/null 2>&1 {from}<&- {to}>&- {shown}>&- {errors}>&- ) &
+    rest='' reader=''
+  fi
+  exec {from}<&-
+}
+# over <where to show it> <rest> <reader>: waits until what the command said is shown. What it left behind may go on.
+over() {
+  local rest=$2
+  [ -n "$rest" ] || return 0
+  if read -rn 1 -t 10 -u "$rest" _; then
+    wait "$3"
+    ( trap '' TERM INT HUP; exec cat <&"$rest" >&"$1" 2>/dev/null {rest}<&- {shown}>&- {errors}>&- ) &
+  else
+    kill -KILL "$3" 2>/dev/null
+    echo "$unseen" >&"$1"
+  fi
+}
+
+# Claude Code writes the command for the shell of the person, and then begins with what it kept of that shell.
+shell=bash
+case ${1:0:300} in *'/snapshot-zsh-'*) case ${CLAUDE_CODE_SHELL:-$SHELL} in */zsh) shell=${CLAUDE_CODE_SHELL:-$SHELL};; *) shell=zsh;; esac;; esac
+
+way "$shown"; out=$to out_rest=$rest out_reader=$reader
+# When both go to the same place they stay in the order in which they were said.
+err=$out err_rest='' err_reader=''
+[ /dev/stdout -ef /dev/stderr ] || { way "$errors"; err=$to err_rest=$rest err_reader=$reader; }
+
+# Beside us, so that a signal for us can be passed on; but with the usual signals, which bash takes away then.
+( [ -z "$out_rest" ] || exec {out_rest}<&-; [ -z "$err_rest" ] || exec {err_rest}<&-
+  exec {shown}>&- {errors}>&- >&"$out" 2>&"$err"
+  [ "$err" = "$out" ] || exec {err}>&-
+  exec {out}>&-
+  exec env --default-signal=INT,QUIT "$shell" -c "$1" ) <&0 &
+command=$!
+for signal in TERM INT HUP; do trap "kill -$signal $command 2>/dev/null" "$signal"; done
+wait "$command"; code=$?
+while kill -0 "$command" 2>/dev/null; do wait "$command"; code=$?; done
+
+printf %s "$mark-$shown" >&"$out"
+[ "$err" = "$out" ] || { printf %s "$mark-$errors" >&"$err"; exec {err}>&-; }
+exec {out}>&-
+over "$shown" "$out_rest" "$out_reader"
+over "$errors" "$err_rest" "$err_reader"
+exit "$code"

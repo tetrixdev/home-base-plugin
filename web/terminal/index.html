@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <title>Claude</title>
+  <link rel="stylesheet" href="xterm.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="terminal.css">
+  <script src="xterm.js" defer></script>
+  <script src="fit.js" defer></script>
+  <script src="connection.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header>
+    <span id="status" role="status">Connecting…</span>
+    <button type="button" id="stop" hidden>Stop</button>
+    <button type="button" id="again" hidden>Start over</button>
+  </header>
+  <p id="offline" role="alert" hidden>No connection with home base. Trying again… As long as home base runs, Claude keeps working.</p>
+  <section id="panel" hidden></section>
+  <section id="setting" hidden><p role="status"></p><div class="row"><button type="button" class="main" id="space">Press Space</button><button type="button" id="back">Back to the conversation</button></div></section>
+  <div id="terminal" hidden></div>
+  <p id="link" hidden><span></span><button type="button" class="main">Open or copy</button></p>
+  <footer id="input" hidden>
+    <div id="keys" role="toolbar" aria-label="Keys">
+      <button type="button" data-key="Escape">Esc</button>
+      <button type="button" data-key="ArrowUp" aria-label="Up">↑</button>
+      <button type="button" data-key="ArrowDown" aria-label="Down">↓</button>
+      <button type="button" data-key="Enter">Enter</button>
+      <button type="button" data-key="Tab">Tab</button>
+      <button type="button" data-key="ArrowLeft" aria-label="Left">←</button>
+      <button type="button" data-key="ArrowRight" aria-label="Right">→</button>
+      <button type="button" data-key="ShiftTab">Shift+Tab</button>
+      <button type="button" data-key="CtrlC">Ctrl+C</button>
+      <button type="button" id="copy">Copy text</button>
+      <button type="button" id="smaller" aria-label="Smaller text">A−</button>
+      <button type="button" id="larger" aria-label="Larger text">A+</button>
+    </div>
+    <div id="waiting" role="status"></div>
+    <p id="unsent" role="alert" hidden></p>
+    <div id="say">
+      <textarea id="text" rows="1" aria-label="Message for Claude" placeholder="Type or dictate here" autocapitalize="sentences"></textarea>
+      <button type="button" class="main">Send</button>
+    </div>
+  </footer>
+</body>
+</html>

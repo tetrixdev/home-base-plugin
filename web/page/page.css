@@ -1,0 +1,14 @@
+/* Around a small page: a bar of ours that a page cannot cover, because it is not in its frame. */
+body { height: 100dvh; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
+#bar { display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding: 0 .4rem 0 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
+/* The same place as on the other pages. */
+#bar #account { position: static; flex: none; height: 2.75rem; color: inherit; }
+#bar #all { display: grid; place-items: center; width: 3rem; height: 3rem; margin-left: -1rem; flex: none; color: inherit; text-decoration: none; font-size: 1.3rem; }
+#bar strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#state { flex: none; font-size: .85rem; color: var(--soft); }
+#from, #told { margin: 0; padding: .3rem 1rem; font-size: .82rem; line-height: 1.35; border-bottom: 1px solid var(--line); background: var(--card); color: var(--soft); }
+#told { color: var(--bad); }
+main.frame { overflow: hidden; }
+main:not(.frame) { overflow: auto; }
+main ul { list-style: none; margin: 0; padding: 0; }
+main li a { display: block; padding: .7rem 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }

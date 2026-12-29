@@ -1,0 +1,14 @@
+[Unit]
+Description=Home base containers: the part with administrator rights
+After=incus.service network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/lib/home-base-containers/helper.py
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=hbc
+RuntimeDirectoryPreserve=yes
+
+[Install]
+WantedBy=multi-user.target

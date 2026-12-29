@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>People</title>
+<style>
+:root { color-scheme: light dark; --ink: #1c1b19; --soft: #66635c; --line: #dcd8cf; --card: #fff; --go: #2f5d50; --go-ink: #fff; --bad: #a3341f; }
+:root[data-theme=dark] { color-scheme: dark; --ink: #ecebe7; --soft: #a5a199; --line: #3a3833; --card: #242320; --go: #8cc4b2; --go-ink: #12201b; --bad: #f0927d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --ink: #ecebe7; --soft: #a5a199; --line: #3a3833; --card: #242320; --go: #8cc4b2; --go-ink: #12201b; --bad: #f0927d; } }
+body { margin: 0; padding: 2px; color: var(--ink); font: 15px/1.45 system-ui, sans-serif; overflow-wrap: anywhere; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .9rem; margin: 0 0 .5rem; }
+.name { font-weight: 600; } .soft { color: var(--soft); font-size: .88em; } .wrong { color: var(--bad); }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; } .row:empty { display: none; }
+button { font: inherit; min-height: 40px; padding: 0 .9rem; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
+button.go { background: var(--go); color: var(--go-ink); border: 0; font-weight: 600; }
+button:disabled { opacity: .5; } button:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+</style>
+</head>
+<body><div id="main" class="soft">One moment …</div>
+<script>
+// Shows what the manager says and passes presses on. It proves nothing and decides nothing: approving is done
+// in a small window of the manager's own, with the passkey, and the outcome is asked from the manager, not from that window.
+const main = document.getElementById('main'), waiting = new Map()
+let last = 0, timer
+const send = (message) => parent.postMessage({ jsonrpc: '2.0', ...message }, '*')
+const ask = (method, params) => new Promise((yes, no) => { const id = ++last; waiting.set(id, [yes, no]); send({ id, method, params }) })
+addEventListener('message', ({ source, data }) => {
+  if (source !== parent || data?.jsonrpc !== '2.0') return
+  if (data.method === 'ui/notifications/tool-result') return draw(data.params)
+  if (data.method === 'ui/notifications/host-context-changed') return theme(data.params)
+  if (data.method && data.id !== undefined) return send({ id: data.id, result: {} })
+  const [yes, no] = waiting.get(data.id) ?? []
+  waiting.delete(data.id)
+  if (yes) data.error ? no(new Error(data.error.message)) : yes(data.result)
+})
+const theme = (context) => { if (['light', 'dark'].includes(context?.theme)) document.documentElement.dataset.theme = context.theme }
+const el = (tag, name, text, ...inside) => { const e = document.createElement(tag); e.className = name; if (text) e.textContent = text; e.append(...inside); return e }
+const button = (text, work, kind = '') => {
+  const b = el('button', kind, text)
+  b.onclick = async () => { b.disabled = true; try { await work() } catch (error) { main.append(el('p', 'wrong', error.message)) } finally { b.disabled = false } }
+  return b
+}
+async function call(name, given = {}) {
+  const said = await ask('tools/call', { name, arguments: given })
+  if (said.isError) throw new Error(said.content?.[0]?.text ?? 'That did not work.')
+  return said.structuredContent
+}
+async function open(url, place) {
+  const said = await ask('ui/open-link', { url }).catch(() => ({ isError: true }))
+  if (said?.isError) place.append(el('p', 'soft', `Open this address: ${url}`))
+}
+const box = (...inside) => { clearTimeout(timer); main.className = ''; main.replaceChildren(...inside) }
+
+const ASK = { create: ['Add', 'A closed-off container of their own on your server.'], remove: ['Remove', 'Stops it now; you can put it back for 7 days.'], 'put-back': ['Put back', 'Starts it again with everything in it.'], invite: ['First link of', 'It opens in a small window, and is not shown to Claude.'], share: ['Let into the shared data:', 'They and their Claude can then read and change everything in it.'], unshare: ['Shut out of the shared data:', 'At once. What they wrote stays.'] }
+function request(r) {
+  const [verb, about] = ASK[r.action] ?? ['', '']
+  const card = el('div', 'card', '', el('div', 'name', verb ? `${verb} “${r.label}”` : 'This request'))
+  const say = (text) => card.append(el('div', 'soft', text))
+  const again = (seconds) => { timer = setTimeout(async () => { try { document.hidden ? again(seconds) : request(await call('request_status', { number: r.number })) } catch { again(15) } }, seconds * 1000) }
+  box(card)
+  if (r.status === 'waiting') {
+    say(about)
+    card.append(el('div', 'row', '', button(r.action === 'invite' ? 'Show the link' : 'Look and approve', () => open(r.url, card), 'go')))
+    again(2)
+  } else if (r.status === 'started' || (r.action === 'create' && r.person === 'making')) {
+    say(r.action === 'create' ? 'Approved. The container is being made, about 5 to 10 minutes.' : 'Approved. One moment …')
+    again(r.action === 'create' ? 15 : 2)
+  } else if (r.status === 'done' && r.action === 'create' && r.person === 'ready') {
+    say('Ready. Next: the first sign-in link, to send to them. It is not shown to Claude.')
+    card.append(el('div', 'row', '', button('First link', async () => request(await call('first_link', { id: r.id })), 'go')))
+  } else if (r.status === 'done' && r.action === 'create') say('Making the container failed. Please try again.')
+  else say({ done: 'Done.', declined: 'Dropped. Nothing was changed.', expired: 'Expired. Nothing was changed.', failed: `It failed. ${r.why ?? ''}` }[r.status] ?? r.status)
+}
+
+const STATE = { running: 'Running', stopped: 'Stopped', making: 'Being made', removed: 'Removed', failed: 'Failed', unknown: 'Unknown' }
+function people(now) {
+  const askFor = (tool, id) => async () => request(await call(tool, { id }))
+  const cards = now.people.map((p) => el('div', 'card', '', el('div', 'name', p.label),
+    el('div', 'soft', [STATE[p.state] ?? p.state, p.until && `gone for good on ${new Date(p.until * 1000).toLocaleDateString([], { day: 'numeric', month: 'long' })}`, p.why, p.state === 'running' && `${p.memory_mb} MB memory, ${(p.disk_mb / 1024).toFixed(1)} GB disk`, p.shared && 'in the shared data'].filter(Boolean).join(' · ')),
+    el('div', 'row', '', ...(p.state === 'running' ? [button('Restart', async () => { await call('restart_person', { id: p.id }); people(await call('people')) }), button('First link', askFor('first_link', p.id)), ...(now.shared && !p.shared ? [button('Share data', askFor('share_with_person', p.id))] : [])] : []),
+      ...(p.shared ? [button('Stop sharing', askFor('unshare_with_person', p.id))] : []),
+      ...(p.state === 'removed' ? [button('Put back', askFor('put_back_person', p.id))] : []),
+      ...(['running', 'stopped', 'failed'].includes(p.state) ? [button('Remove', askFor('remove_person', p.id))] : []))))
+  const open = now.requests.map((r) => el('div', 'card', '', el('div', 'name', `Waits for you: ${ASK[r.action][0].toLowerCase()} “${r.label}”`), el('div', 'row', '', button('Look', async () => request(r)))))
+  box(...open, ...cards, el('div', 'row', '', el('span', 'soft', `${now.people.length ? '' : 'Nobody yet. '}At most ${now.max} people.`), button('Look again', async () => people(await call('people')))))
+}
+
+async function draw(result) {
+  const said = result?.structuredContent
+  if (result?.isError || !said) return box(el('div', 'card wrong', result?.content?.[0]?.text ?? 'Nothing to show.'))
+  if (said.tool === 'people') return people(said)
+  if (said.tool === 'restart_person') return box(el('div', 'card', 'Restarted.'))
+  request(said)
+}
+new ResizeObserver(() => send({ method: 'ui/notifications/size-changed', params: { height: Math.ceil(document.body.getBoundingClientRect().height) } })).observe(document.body)
+ask('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'home-base-containers', version: '0.1.0' }, appCapabilities: {} })
+  .then((host) => { theme(host?.hostContext); send({ method: 'ui/notifications/initialized' }) })
+</script>
+</body>
+</html>

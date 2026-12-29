@@ -1,0 +1,12 @@
+{
+  "name": "home-base",
+  "description": "Use Claude on your own server or computer, from any of your devices",
+  "owner": { "name": "Home base" },
+  "plugins": [
+    {
+      "name": "home-base",
+      "source": "./plugin",
+      "description": "Set up home base, update it, or find out what is wrong with it, by asking"
+    }
+  ]
+}

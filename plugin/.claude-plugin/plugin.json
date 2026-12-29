@@ -1,0 +1,8 @@
+{
+  "name": "home-base",
+  "description": "Set up home base, update it, or find out what is wrong with it, by asking",
+  "author": { "name": "Home base" },
+  "homepage": "https://github.com/tetrixdev/home-base-plugin",
+  "repository": "https://github.com/tetrixdev/home-base-plugin",
+  "license": "MIT"
+}

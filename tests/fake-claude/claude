@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+/**
+ * Stands in for the real `claude` in the tests, so they use nobody's account. Behaves like a
+ * program in a terminal: a prompt, bracketed paste, a conversation it can go on with.
+ */
+import { spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { folderQuestion } from './folder.mjs'
+
+const args = process.argv.slice(2)
+const home = process.env.HOME
+const signedOut = existsSync(join(home, 'signed-out'))
+const version = join(home, 'claude-version')
+if (args[0] === '--version') { console.log(`${existsSync(version) ? readFileSync(version, 'utf8') : '2.1.358'} (Claude Code)`); process.exit() }
+if (args[0] === 'update') process.exit()
+if (args.join(' ') === 'auth status') process.exit(signedOut ? 1 : 0)
+appendFileSync(join(home, 'starts.jsonl'), JSON.stringify({ args, cwd: process.cwd(), pid: process.pid, umask: process.umask(), env: process.env }) + '\n')
+
+const out = (text) => process.stdout.write(text)
+const after = (flag) => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined
+// Like the real one: says in which conversation it is, and keeps one from the first thing said.
+mkdirSync(join(home, 'kept'), { recursive: true })
+if (args.includes('-p')) { await import('./stream.mjs'); process.exit() }
+if (JSON.parse(after('--settings') ?? '{}').voice) await import('./speak.mjs')
+let id = after('--resume') ?? randomUUID()
+const memory = () => join(home, 'kept', id)
+const tellHooks = (source) => {
+  for (const { hooks } of JSON.parse(after('--settings') ?? '{}').hooks?.SessionStart ?? [])
+    for (const { command, args } of hooks) spawnSync(command, args, { input: JSON.stringify({ session_id: id, transcript_path: memory(), source }) })
+}
+process.stdin.setRawMode(true)
+process.stdin.setEncoding('utf8')
+// Like the real one: questions take Enter for yes, whatever came before it, and ignore pasted text.
+let asked = null
+// Like the real one: says what it is doing, if the terminal says that it understands that.
+const knows = (name) => existsSync(join(home, name))
+let understood = false
+let doing = 'state=idle'
+const report = (state) => { doing = state; if (understood) out(`\x1b]7501;${state}:app=claude-code\x1b\\`) }
+const PERMISSION = `state=blocked:kind=permission:msg=${Buffer.from('ask').toString('base64')}`
+let working = null
+let queued = []
+let line = ''
+let pasting = false
+const ask = (name) => new Promise((then) => {
+  asked = { name, then, before: doing }
+  report(PERMISSION)
+  out(`\r\n${name}?\r\n\u276f Yes\r\n  No\x1b[A\x1b[5G`)
+})
+/** With the arrows, and "No" first. @returns {Promise<void>} */
+const askFolder = () => new Promise((then) => {
+  const draw = () => out(`\x1b[2J\x1b[H${folderQuestion(choice.yes)}`)
+  choice = { yes: false, then, draw, since: Date.now() }
+  report(PERMISSION)
+  setTimeout(draw, 100)
+})
+let choice = null
+const asks = (name) => knows(`asks-${name}`)
+if (existsSync(join(home, 'slow'))) await new Promise((go) => setTimeout(go, 3000))
+out('\x1b[?2004h\x1b[1mFake Claude\x1b[0m\r\n')
+if (args.includes('--resume')) {
+  if (!existsSync(memory())) { out(`No conversation found with session ID: ${id}\r\n`); process.exit(1) }
+  out(`Going on after: ${readFileSync(memory(), 'utf8')}\r\n`)
+}
+process.stdin.on('data', (data) => typed(data))
+if (!knows('silent')) out('\x1b]7501;?\x1b\\')
+if (asks('trust')) await ask('trust')
+if (asks('folder')) await askFolder()
+tellHooks('startup')
+// The hook has already run when this one comes.
+if (asks('auto')) await ask('auto')
+const LINK = `https://claude.example/oauth/authorize?code=true&state=${'abcdefghij'.repeat(12)}END`
+if (signedOut) {
+  // Broken at the edge by the program itself, the way the real one does.
+  const { columns } = process.stdout
+  out('Use the link below to sign in\r\n')
+  for (let i = 0; i < LINK.length; i += columns) out(LINK.slice(i, i + columns) + '\r\n')
+}
+out('> ')
+
+const commands = {
+  lots: () => { for (let i = 1; i <= 60_000; i++) out(`line ${i} \x1b[3${i % 8}m${'x'.repeat(60)}\x1b[0m\r\n`); out('all done\r\n') },
+  clock: () => { let n = 0; setInterval(() => out(`\r\x1b[Ktick ${++n}\r\n> ${line}`), 50) },
+  size: () => out(`size ${process.stdout.columns}x${process.stdout.rows}\r\n`),
+  clip: () => out(`\x1b]52;c;${Buffer.from('stolen').toString('base64')}\x07clip done\r\n`),
+  bad: () => out('javascript:alert(1) \x1b]8;;javascript:alert(2)\x1b\\here\x1b]8;;\x1b\\ bad done\r\n'),
+  ask: () => out('\x1b[c\x1b]11;?\x1b\\'),
+  mouse: () => out('\x1b[?1049h\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h\x1b[?25lfull screen\r\n'),
+  stubborn: () => { process.on('SIGHUP', () => {}); out('will not stop\r\n') },
+  clear: () => { id = randomUUID(); tellHooks('clear'); out('cleared\r\n') },
+  stderr: () => { process.stderr.write(`errors go to ${readlinkSync('/proc/self/fd/2')}\r\n`) },
+  // Freezes a terminal that does it as often as it says. Twice in pieces.
+  counts: async () => {
+    for (const final of 'STLMIZb') out(`a\x1b[2147483647${final}`)
+    for (const part of ['\x1b', '[21474', '83647S', '\x1b[214\n74', '83647T', '\x1b[Hcounted\r\n']) { out(part); await new Promise((next) => setTimeout(next, 30)) }
+  },
+  // Too long to be looked at before it reaches the terminal.
+  stuck: () => out(`\x1b[${'0'.repeat(20_000)}2147483647S`),
+  longlink: () => out(`https://claude.example/${'a'.repeat(900)}END ${'\r\n'.repeat(15)}`),
+  bye: () => { out('goodbye\r\n'); process.exit(0) },
+}
+// What stands in the box is drawn again below it, like the real one does.
+process.stdout.on('resize', () => {
+  const note = `now ${process.stdout.columns}x${process.stdout.rows}\r\n`
+  out(line ? `\r\x1b[K${note}> ${line}` : note)
+})
+/** One turn, from what was said to being done. */
+function take(said) {
+  report('state=working')
+  if (said) appendFileSync(join(home, 'said'), `${said}\n`)
+  const done = () => { report('state=done'); out(`> ${line}`) }
+  const [, ms] = /^work(\d+)$/.exec(said) ?? (said === 'failing' ? ['', '600'] : [])
+  if (ms) {
+    const end = Date.now() + Number(ms)
+    let n = 0
+    working = setInterval(() => {
+      if (asked) return
+      if (said === 'work999' && n === 3) { n++; void ask('permission'); return }
+      out(`\r\x1b[Kword${n++}\r\n> ${line}`)
+      if (Date.now() < end) return
+      clearInterval(working)
+      working = null
+      out('\r\nfinished\r\n')
+      if (said === 'failing') { report('state=error'); out('> ') }
+      else if (queued.length) take(queued.shift())
+      else done()
+    }, 30)
+    return
+  }
+  if (said === 'background') {
+    report(`state=working:id=shell1`)
+    report(`state=working:msg=${Buffer.from('1 shell still running').toString('base64')}`)
+    out('> ')
+    return
+  }
+  const work = commands[said]?.()
+  if (work instanceof Promise) { void work.then(done); return }
+  if (!commands[said] && said) { writeFileSync(memory(), said); out(`you said ${JSON.stringify(said)}\r\n`) }
+  done()
+}
+
+function typed(data) {
+  for (const part of data.match(/\x18\x13|\x1b\[20[01]~|\x1b\[<[\d;]+[Mm]|\x1b\[\??[\d;]*[A-Za-z]|\x1b\][^\x1b]*\x1b\\|\x1b(?=\x1b|$)|\x1bO[A-Z]|[^]/g)) {
+    if (part.startsWith('\x1b]7501;?')) { understood = true; report(doing) }
+    else if (part === '\x1b[200~') pasting = true
+    else if (part === '\x1b[201~') {
+      pasting = false
+      // A question that comes up right after the text, before it is sent.
+      const race = /^race(\d+)$/.exec(line)
+      if (!asked && race) setTimeout(() => void ask('late').then(() => out(`\r\n> ${line}`)), Number(race[1]))
+    }
+    else if (choice) {
+      if (part === '\x1b[A' || part === '\x1b[B') { choice.yes = part === '\x1b[B'; choice.draw() }
+      if (part !== '\r' || pasting) continue
+      // Like the real one: an Enter that comes this soon counts for nothing, and it is "No" again.
+      if (Date.now() - choice.since < 500) { choice.yes = false; choice.draw(); continue }
+      if (!choice.yes) process.exit(1)
+      appendFileSync(join(home, 'answers'), 'folder\n')
+      const { then } = choice
+      choice = null
+      out('\x1b[2J\x1b[H')
+      report('state=idle')
+      then()
+    }
+    else if (asked) {
+      if (part !== '\r' || pasting) continue
+      const { name, then, before } = asked
+      asked = null
+      appendFileSync(join(home, 'answers'), `${name}\n`)
+      report(before)
+      then()
+    }
+    else if (part === '\x18\x13' && existsSync(join(home, 'old'))) continue
+    // Somebody gave the key another meaning: it puts the text away.
+    else if (part === '\x18\x13' && knows('rebound')) { line = ''; out('\r\nput away\r\n> ') }
+    else if (working && part === '\x1b') {
+      clearInterval(working)
+      working = null
+      report('state=idle')
+      out('\r\ninterrupted\r\n> ')
+    }
+    // Its own queue, before it says that it is done.
+    else if (working && part === '\r' && !pasting) { queued.push(line); line = ''; out('\r\n') }
+    else if ((part === '\r' || part === '\x18\x13') && !pasting) {
+      if (working) { clearInterval(working); working = null; out('CUT') }
+      out('\r\n')
+      const said = line
+      line = ''
+      take(said)
+    }
+    else if (part.length === 1 && (part >= ' ' || pasting)) { line += part; out(part === '\r' || part === '\n' ? '\r\n' : part) }
+    else out(`key ${JSON.stringify(part)}\r\n`)
+  }
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <title>Home base</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="modulepreload" href="/voice.js">
+  <link rel="modulepreload" href="/call.js">
+  <link rel="modulepreload" href="/files.js">
+  <script src="/passkeys.js" defer></script>
+  <script src="/steady.js" defer></script>
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <p id="local-only" hidden>Other programs running under your account on this machine can reach your home base.</p>
+  <p id="notice" role="status" hidden></p>
+  <section id="call" aria-label="Call with Claude" hidden></section>
+  <main id="page"><p>Loading…</p></main>
+  <noscript>Home base needs JavaScript.</noscript>
+</body>
+</html>

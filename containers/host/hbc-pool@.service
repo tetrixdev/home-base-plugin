@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch on the pool and snapshots of container %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/home-base-containers/watch.sh %i pool
+TimeoutStartSec=300

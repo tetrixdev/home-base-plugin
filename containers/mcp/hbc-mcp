@@ -1,0 +1,127 @@
+#!/usr/bin/python3 -I
+"""The manager as an MCP app, over standard input and output, for the Claude of the owner's own account.
+
+Remembers nothing and decides nothing: the helper knows from the kernel who asks, and gives this account only
+the list, restarting, and making requests. A request is approved in a small window of its own, with the passkey.
+"""
+import json, os, socket, sys
+from pathlib import Path
+
+HELPER = "/run/hbc/helper.sock"
+PANEL = "ui://hbc/panel"
+VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+ID = {"type": "object", "properties": {"id": {"type": "string", "description": "The container's id, from the people tool"}}, "required": ["id"], "additionalProperties": False}
+ASKS = " Nothing happens yet: this makes a request, which the owner approves with their passkey in a small window. You cannot approve it; tell them to press the button in the panel, or give them the address in the result."
+
+
+def tool(name, title, what, schema=None, seen=None, **hints):
+    return {"name": name, "title": title, "description": what,
+            "inputSchema": schema or {"type": "object", "properties": {}, "additionalProperties": False},
+            "annotations": {"title": title, "readOnlyHint": False, "destructiveHint": False, "openWorldHint": False, **hints},
+            "_meta": {"ui": {"resourceUri": PANEL, **({"visibility": seen} if seen else {})}}}
+
+
+TOOLS = [
+    tool("people", "People and their containers", "Shows who has a container on this server, how it goes, and which requests wait for the owner.", readOnlyHint=True),
+    tool("add_person", "Add a person", "Asks for a container with its own Claude workspace for one person." + ASKS +
+         " The first sign-in link comes after that, with first_link.",
+         {"type": "object", "properties": {"name": {"type": "string", "maxLength": 30, "description": "What the owner calls this person: letters, digits, spaces and - only"}}, "required": ["name"], "additionalProperties": False}),
+    tool("remove_person", "Remove a person", "Asks to stop someone's container and close its address. It can be put back for 7 days, then it is deleted." + ASKS, ID, destructiveHint=True),
+    tool("put_back_person", "Put a person back", "Asks to undo a removal of less than 7 days ago." + ASKS, ID),
+    tool("first_link", "Show the first link", "Asks to show the link with which this person sets up their workspace, as long as they have no passkey there yet." + ASKS + " The link is only shown in that window, never to you.", ID),
+    tool("share_with_person", "Let a person into the shared data", "Asks to let someone's container, and so their Claude, read and change everything in the shared data." + ASKS, ID),
+    tool("unshare_with_person", "Shut a person out of the shared data", "Asks to end someone's access to the shared data. What they wrote stays." + ASKS, ID),
+    tool("restart_person", "Restart a container", "Restarts someone's container at once; what they were doing is cut off. At most once in 5 minutes.", ID),
+    tool("request_status", "How a request goes", "For the panel: whether a request was approved, and how far it is.",
+         {"type": "object", "properties": {"number": {"type": "string"}}, "required": ["number"], "additionalProperties": False}, seen=["app"], readOnlyHint=True),
+]
+DO = {
+    "people": lambda a: ("list", {}),
+    "add_person": lambda a: ("request", {"action": "create", "label": a.get("name")}),
+    "remove_person": lambda a: ("request", {"action": "remove", "id": a.get("id")}),
+    "put_back_person": lambda a: ("request", {"action": "put-back", "id": a.get("id")}),
+    "first_link": lambda a: ("request", {"action": "invite", "id": a.get("id")}),
+    "share_with_person": lambda a: ("request", {"action": "share", "id": a.get("id")}),
+    "unshare_with_person": lambda a: ("request", {"action": "unshare", "id": a.get("id")}),
+    "restart_person": lambda a: ("restart", {"id": a.get("id")}),
+    "request_status": lambda a: ("request-status", {"number": a.get("number")}),
+}
+
+
+WORDS = {"create": "add", "remove": "remove", "put-back": "put back", "invite": "show the first link of", "share": "let into the shared data:", "unshare": "shut out of the shared data:"}
+
+
+def ask(do, **more):
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(200)
+            s.connect(HELPER)
+            s.sendall(json.dumps({"do": do, **more}).encode() + b"\n")
+            return json.loads(s.makefile().readline())
+    except (OSError, ValueError):
+        return {"refused": "The manager does not answer. On the server: systemctl status hbc-helper"}
+
+
+def text(name, said):
+    """The same as the panel, in words: not every chat shows panels."""
+    if name == "people":
+        lines = [f"- {p['label']} ({p['id']}): {p['state']}" + (f", {p['memory_mb']} MB memory, {p['disk_mb'] / 1024:.1f} GB disk" if "memory_mb" in p else "") + (", in the shared data" if p.get("shared") else "") for p in said["people"]]
+        lines += [f"- waiting for the owner: {WORDS[r['action']]} {r['label']}, at {r['url']}" for r in said["requests"]]
+        return "\n".join(lines or ["Nobody yet."]) + f"\nAt most {said['max']} people" + ("." if said["room"] else "; no room for more now.")
+    if name == "restart_person":
+        return "Restarted."
+    if said.get("status") == "waiting":
+        return f"Waiting for the owner to approve \"{WORDS[said['action']]} {said['label']}\" with their passkey, within {said['seconds'] // 60 + 1} minutes: {said['url']}"
+    return f"The request is {said.get('status')}."
+
+
+def call(name, given):
+    if name not in DO or not isinstance(given, dict):
+        return {"isError": True, "content": [{"type": "text", "text": "There is no such tool."}]}
+    do, more = DO[name](given)
+    said = ask(do, **more)
+    if "refused" in said:
+        return {"isError": True, "content": [{"type": "text", "text": said["refused"]}]}
+    told = text(name, said["ok"])
+    return {"content": [{"type": "text", "text": told}], "structuredContent": {"tool": name, "text": told, **said["ok"]}}
+
+
+def answer(method, given):
+    match method:
+        case "initialize":
+            wanted = given.get("protocolVersion")
+            return {"protocolVersion": wanted if wanted in VERSIONS else VERSIONS[0], "capabilities": {"tools": {}, "resources": {}},
+                    "serverInfo": {"name": "home-base-containers", "title": "People on this server", "version": "0.2.0"}}
+        case "ping":
+            return {}
+        case "tools/list":
+            return {"tools": TOOLS}
+        case "tools/call":
+            return call(given.get("name"), given.get("arguments") or {})
+        case "resources/list":
+            return {"resources": [{"uri": PANEL, "name": "panel", "mimeType": "text/html;profile=mcp-app"}]}
+        case "resources/templates/list":
+            return {"resourceTemplates": []}
+        case "resources/read" if given.get("uri") == PANEL:
+            page = Path(os.path.realpath(__file__)).with_name("panel.html").read_text()
+            return {"contents": [{"uri": PANEL, "mimeType": "text/html;profile=mcp-app", "text": page}]}
+    return None
+
+
+def main():
+    for line in sys.stdin:
+        try:
+            asked = json.loads(line)
+            number, method, given = asked.get("id"), asked["method"], asked.get("params") or {}
+        except Exception:
+            print(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "not understood"}}), flush=True)
+            continue
+        if number is None:
+            continue                             # a notification
+        said = answer(method, given)
+        how = {"result": said} if said is not None else {"error": {"code": -32601, "message": "not found"}}
+        print(json.dumps({"jsonrpc": "2.0", "id": number, **how}), flush=True)
+
+
+if __name__ == "__main__":
+    main()

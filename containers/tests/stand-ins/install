@@ -1,0 +1,39 @@
+#!/bin/bash
+# Stands in for what install.sh calls and an ordinary user cannot do. Starts the real helper, page and web server.
+me=$(basename "$0"); echo "$me $*" >>/run/called
+LIB=/usr/local/lib/home-base-containers
+start() { # NAME COMMAND: a restart, so the earlier one ends first
+  local pid=/run/$1.pid; shift
+  if [ -s "$pid" ]; then kill "$(cat "$pid")"; while kill -0 "$(cat "$pid")" 2>/dev/null; do sleep 0.05; done; fi
+  setsid "$@" >>/run/log 2>&1 </dev/null 8>&- & echo $! >"$pid"
+}
+# Its own file, with only this added: there is no internet for real certificates. Without a block at the top it gets one, and then listens on 2019 as the real one does.
+own_certificates() {
+  if grep -qx '{' /etc/caddy/Caddyfile; then sed '0,/^{$/s//{\n\tlocal_certs\n\tskip_install_trust/' /etc/caddy/Caddyfile
+  else printf '{\n\tlocal_certs\n\tskip_install_trust\n}\n'; cat /etc/caddy/Caddyfile; fi >/run/Caddyfile
+}
+case "$me $*" in
+  "id -u hbc-"*) grep "^$2:" /etc/passwd | cut -d: -f3 | grep . ;;
+  "id -nG someone") echo "someone$(cat /run/groups 2>/dev/null)" ;;
+  "id "*) exec /usr/bin/id "$@" ;;
+  "useradd "*) echo "${*: -1}:x:$((900 + $(wc -l </etc/passwd) % 50)):0::/:/usr/sbin/nologin" >>/etc/passwd ;;
+  "groupadd "*) echo "${*: -1}:x:951:" >>/etc/group ;;
+  "apt-get "*"install "*caddy*) cp "$CACHE/root/usr/bin/caddy" /usr/local/bin/; mkdir -p /etc/caddy
+     printf '# as its package has it: without settings at the top\n:80 {\n\trespond hello\n}\n' >/etc/caddy/Caddyfile ;;
+  "systemd-detect-virt "*) exit 1 ;;
+  "systemctl is-active"*caddy) exit 3 ;;
+  "systemctl restart hbc-helper hbc-web") mkdir -p /run/hbc/web /run/hbc/door; start helper python3 "$REPO/tests/start_helper.py"; sleep 0.5; start web python3 -I $LIB/web.py ;;
+  "systemctl restart caddy") mkdir -p /run/caddy-admin; own_certificates; start caddy env XDG_DATA_HOME=/run/caddy HOME=/run/caddy caddy run --adapter caddyfile --config /run/Caddyfile
+     for _ in $(seq 50); do [ ! -S /run/caddy-admin/admin.sock ] || break; sleep 0.1; done ;;
+  "systemctl enable "*hbc-door@*) n=${*: -1}; n=${n#hbc-door@}; n=${n%.socket}; [ -s "/run/door-$n.pid" ] || start "door-$n" python3 -I "$(dirname "$(readlink -f "$0")")/door.py" "$n" ;;
+  "systemctl disable "*hbc-door@*) n=${*: -1}; n=${n#hbc-door@}; n=${n%.socket}; kill "$(cat "/run/door-$n.pid")"; rm -f "/run/door-$n.pid" "/run/hbc/door/$n.sock" ;;
+  "systemctl reload caddy") own_certificates; XDG_DATA_HOME=/run/caddy HOME=/run/caddy caddy reload --adapter caddyfile --config /run/Caddyfile >>/run/log 2>&1 ;;
+  "systemctl restart hbc-net@"*) n=${2#hbc-net@}; PATH=/usr/local/bin:$PATH exec $LIB/net.sh "${n%.service}" up ;;
+  "stat -c %U "*) echo someone ;;
+  "runuser -u someone -- test -w "*) grep -qxF "$6" /run/writable 2>/dev/null ;;
+  "runuser -u "*) shift 3; exec "$@" ;;
+  "runuser -l "*) exec bash -c "$4" ;;
+  "stat "*disks*) echo 1 ;;
+  "stat "*) exec /usr/bin/stat "$@" ;;
+  "df "*) echo Avail; echo 100G ;;
+esac

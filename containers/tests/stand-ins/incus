@@ -1,0 +1,50 @@
+#!/usr/bin/python3
+"""Stands in for Incus: remembers containers and snapshots in a file, runs nothing. Says nothing about real containers."""
+import copy, fcntl, json, os, re, sys, time
+file = "/run/incus.json"
+lock = open(file + ".lock", "w")
+fcntl.flock(lock, fcntl.LOCK_EX)
+d = json.load(open(file)) if os.path.exists(file) else {"c": {}, "pool": []}
+a = sys.argv[1:]
+
+
+def out(code=0):
+    json.dump(d, open(file, "w"))
+    sys.exit(code)
+
+
+def seen(n, c):
+    return {"name": n, "status": c["status"], "state": {"memory": {"usage": 200 << 20}, "disk": {"root": {"usage": 3 << 30}}},
+            "snapshots": [{"name": s, "created_at": t} for s, t in c["snaps"].items()]}
+
+
+if os.path.exists("/run/incus-breaks-at") and re.search(open("/run/incus-breaks-at").read(), " ".join(a)):
+    out(1)
+c = next((d["c"][x] for x in a if x in d["c"]), None)
+now = time.strftime("%Y-%m-%dT%H:%M:%S.0Z")
+match a:
+    case ["info", n]: out(0 if n in d["c"] else 1)
+    case ["init", *_]: d["c"][next(x for x in a if re.fullmatch("c[a-z0-9]{6}", x))] = {"status": "Stopped", "snaps": {}, "old": {}, "devices": {},
+        "config": dict(x.split("=", 1) for flag, x in zip(a, a[1:]) if flag == "-c")}
+    case ["start", _]: c["status"] = "Running"
+    case ["restart", *_]: out(0 if c["status"] == "Running" else 1)
+    case ["stop", *_] if c: c["status"] = "Stopped"
+    case ["delete", *_]: d["c"] = {k: v for k, v in d["c"].items() if k not in a}
+    case ["config", "set", _, *new] if c: c["config"].update(x.split("=", 1) for x in new)
+    case ["config", "device", "add" | "set" as how, _, device, *new]:
+        if how == "add" and device in c["devices"]: out(1)
+        c["devices"].setdefault(device, {}).update(x.split("=", 1) for x in new if "=" in x)
+    case ["config", "device", "remove", _, device]: out(0 if c["devices"].pop(device, None) else 1)
+    case ["list", n, *_]: print("".join(v["status"].upper() for k, v in d["c"].items() if k in n))
+    case ["storage", "show", n]: out(0 if n in d["pool"] else 1)
+    case ["storage", "create", n, *_]: d["pool"].append(n)
+    case ["storage", "delete", n]: d["pool"].remove(n)
+    case ["snapshot", "create", _, s, *_]: c["snaps"][s] = now; c["old"][s] = copy.deepcopy([c["config"], c["devices"]])
+    case ["snapshot", "delete", _, s]: del c["snaps"][s], c["old"][s]
+    case ["snapshot", "restore", _, s]:
+        if s not in c["snaps"]: out(1)
+        c["config"], c["devices"] = copy.deepcopy(c["old"][s])
+    case ["query", q] if q.endswith("/snapshots?recursion=1"): print(json.dumps(seen("", d["c"][q.split("/")[3]])["snapshots"]))
+    case ["query", _]: print(json.dumps([seen(n, c) for n, c in d["c"].items()] + [{"name": "someoneelse", "status": "Running", "state": None, "snapshots": None}]))
+    case ["exec", *_] if a[-1].endswith("home-base link"): print(open("/run/says").read() if os.path.exists("/run/says") else "")
+out()

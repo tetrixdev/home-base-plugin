@@ -1,0 +1,226 @@
+#!/usr/bin/python3
+"""hbc: what the administrator does on the server. Claude can do less; see docs/design.md."""
+import json, os, pwd, socket, subprocess, sys, time
+from pathlib import Path
+
+LIB, ETC = "/usr/local/lib/home-base-containers", Path("/etc/home-base-containers")
+USAGE = """sudo hbc COMMAND
+  list                      who there is, and how it goes
+  add NAME                  a container for this person; ends with the first sign-in link
+  invite NAME               a new first link, as long as this person has no passkey yet
+  lost-passkey NAME         this person's passkeys away, and a new link
+  restart|start NAME        start also works after the firewall watch stopped it
+  snapshot NAME             kept for 5 days, next to the daily ones
+  restore NAME SNAPSHOT     back to then; passkeys removed since then work again
+  backup NAME >FILE         this person's files, to keep on another computer; stops their things meanwhile
+  restore-backup NAME <FILE puts such a backup in place of what is there now
+  update NAME|all           gives them the version of home base and the protections that this server has; restarts them.
+                            One in which Claude is at work is left out, unless you add: now
+  check NAME                tries every protection for real, and the address; under a minute
+  shell NAME                a terminal inside, as this person
+  remove NAME               stops it; it goes for good after 7 days
+  put-back NAME             undo that
+  purge NAME                a removed one, gone now
+  link [replace]            lets your passkey of home base approve; replace: and no other one any more
+  shared on|off|update      data that people can share, in a database apart; off deletes everything in it
+  shared copies|backup      the daily copies in it; backup: one of now, to the output, for another computer
+  shared restore COPY|FILE  puts one back in the place of what is there
+  share NAME, unshare NAME  let someone into it, or shut them out
+  home NAME                 home base here has another address, such as home.example.org; then sudo hbc link, twice
+  max NUMBER                how many people at most
+  uninstall                 takes this program away, once nobody is left"""
+
+
+def ask(do, **more):
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(1800)
+        s.connect("/run/hbc/helper.sock")
+        s.sendall(json.dumps({"do": do, **more}).encode() + b"\n")
+        said = json.loads(s.makefile().readline() or '{"refused": "No answer. On the server: systemctl status hbc-helper"}')
+    if "refused" in said:
+        sys.exit(said["refused"])
+    return said["ok"]
+
+
+def find(name):
+    people = [p for p in ask("list")["people"] if name in (p["id"], p["label"])]
+    if len(people) != 1:
+        sys.exit(f'There is no "{name}". See: sudo hbc list')
+    return people[0]
+
+
+def script(person, *what):
+    """What only the administrator may do goes straight to the script; it takes care of one thing at a time."""
+    if person["state"] not in ("running", "stopped"):
+        sys.exit(f"{person['label']} is {person['state']}, so this can not be done now.")
+    code = subprocess.run([f"{LIB}/create.sh", person["id"], *what]).returncode
+    if code:
+        sys.exit(code)
+    print("Done.")
+
+
+def busy(person):
+    """Whether Claude is at work in there, by its own word. Without a clear no, it counts as yes."""
+    return subprocess.run(["timeout", "30", "incus", "exec", person["id"], "--", "runuser", "-l", "maker", "-c", "home-base/home-base busy"],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 1
+
+
+def show_link(link, minutes):
+    print(f"\n  {link}\n\nIt works once, for {minutes} minutes. Or scan it:\n", flush=True)
+    subprocess.run(["qrencode", "-t", "UTF8", "-o", "-"], input=link.encode())
+
+
+def home_base(*what, **more):
+    """Runs a command of the owner's home base, as the owner: root starts nothing from that folder. Not through a login: what
+    the owner's own scripts say then would stand in front of the answer."""
+    owner, folder = ((ETC / name).read_text().strip() for name in ("owner", "folder"))
+    return subprocess.run(["runuser", "-u", owner, "--", "env", "-i", f"HOME={pwd.getpwnam(owner).pw_dir}", f"USER={owner}",
+                           "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", f"{folder}/home-base", *what], stdin=subprocess.DEVNULL, text=True, **more)
+
+
+def terminal():
+    """Against a helpful Claude that answers our question itself. It does not stop one that was tricked: that can imitate a terminal."""
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        sys.exit("Run this yourself, in your own terminal over ssh.")
+
+
+def passkey(replace):
+    """Which passkey may approve. The keys come from home base, where Claude could add one: so the administrator says who it was."""
+    terminal()     # whoever sees the link can let another passkey approve
+    try:
+        said = home_base("passkeys", capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        sys.exit("Home base did not answer in time. Perhaps it is getting a Node.js of its own, once. Try again in a minute.")
+    try:
+        keys = json.loads(said.stdout)
+    except ValueError:
+        sys.exit(f"Home base did not say which passkeys it has. {said.stderr.strip()[-300:]}")
+    made = ask("link", replace=replace, keys=keys)
+    print("Is this a terminal of home base, or one that Claude can read? Then stop now (Ctrl+C) and use ssh.\nOpen this on the device whose passkey you want to use:")
+    show_link(**made)
+    link = made["link"].split("=")[1]
+    print("Leave this open: a question follows here.", flush=True)
+    while not (used := ask("link-used", link=link)["used"]):
+        time.sleep(1)
+    yes = input(f"A passkey was used at {time.strftime('%H:%M', time.localtime(used['at']))}, from {used['address']}. Was that you, just now? Type yes or no: ").strip().lower() == "yes"
+    can = ask("accept", link=link, yes="yes" if yes else "no")["passkeys"]
+    print("It can approve from now on." + ("" if can > 1 else " One more is needed, on another device: sudo hbc link") if yes else "It was not let in. Did someone else see the link? Then look who can read your terminal.")
+
+
+def main(command="", *rest):
+    if os.getuid():
+        sys.exit("Use: sudo hbc ...")
+    match [command, *rest]:
+        case ["list"]:
+            now = ask("list")
+            for p in now["people"]:
+                until = f", gone for good on {time.strftime('%d %B', time.localtime(p['until']))}" if "until" in p else ""
+                size = f"   {p['memory_mb']} MB memory, {p['disk_mb'] / 1024:.1f} GB disk" if "memory_mb" in p else ""
+                print(f"{p['label']:20} {p['state']}{until}   {p['address']}{size}{'   shared data' if p.get('shared') else ''}{'   another version of home base: sudo hbc update' if p.get('old') else ''}")
+                for name, made in p.get("snapshots", []):
+                    print(f"{'':20}   {name}  {made}")
+            print(f"At most {now['max']} people.")
+            if now["shared_old"]:
+                print("The database of the shared data had no update for a month. See: sudo hbc shared update")
+            if now["passkeys"] < 2:
+                print(f"Two passkeys have to be able to approve; now {now['passkeys']} can. For each one: sudo hbc link")
+            if now["rights"]:
+                print(f"Claude can go around your approval here, through: {', '.join(now['rights'])}. So approving only guards against mistakes.")
+        case ["add", *words] if words:
+            id = ask("create", label=" ".join(words))["id"]
+            print("Making the container. This takes about 5 to 10 minutes; you may close this.", flush=True)
+            while (p := find(id))["state"] == "making":
+                time.sleep(3)
+            if p["state"] != "running":
+                sys.exit(p.get("why", f"It is {p['state']}."))
+            print(f"Ready. Send this link to {p['label']}, and ask if it was really them who used it:")
+            show_link(**ask("invite", id=id))
+        case ["invite", name]:
+            show_link(**ask("invite", id=find(name)["id"]))
+        case ["lost-passkey", name]:
+            p = find(name)
+            os.execvp("incus", ["incus", "exec", "-t", p["id"], "--", "runuser", "-l", "maker", "-c", "home-base/home-base reset"])
+        case ["shell", name]:
+            os.execvp("incus", ["incus", "exec", "-t", find(name)["id"], "--", "su", "-l", "maker"])
+        case ["check", name]:
+            os.execv(f"{LIB}/check.sh", ["check.sh", find(name)["id"], "address"])
+        case ["update"]:
+            sys.exit("Getting a new version by itself is not possible yet: first there has to be a way to see that a person approved it.\n"
+                     "For the containers, with the version that this server has: sudo hbc update all")
+        case ["update", name] | ["update", name, "now"]:
+            people, left = [p for p in ask("list")["people"] if p["state"] == "running"] if name == "all" else [find(name)], []
+            for p in people:
+                if len(rest) == 1 and busy(p):
+                    left.append(p["label"])
+                    continue
+                print(f"{p['label']} ...", flush=True)
+                script(p, "update")
+            if left:
+                sys.exit(f"Not updated, because Claude is at work there or it did not answer: {', '.join(left)}. Try again later, or cut it off with: sudo hbc update NAME now")
+        case ["home", name]:
+            base = (ETC / "base").read_text().strip()
+            os.execv(f"{LIB}/source/containers/install.sh", ["install.sh", base, name])
+        case ["remove" | "purge", name]:
+            terminal()
+            p = find(name)
+            what = "stops it now, and deletes everything of it after 7 days" if command == "remove" else "deletes everything of it NOW, for good"
+            print(f"This {what}.")
+            if input(f'Type "{p["label"]}" to go on: ').strip() != p["label"]:
+                sys.exit("Nothing was changed.")
+            ask(command, id=p["id"])
+            print("Done.")
+        case ["restart" | "put-back" | "share" | "unshare", name]:
+            ask(command, id=find(name)["id"])
+            print("Done.")
+        case ["start" | "snapshot", name]:
+            script(find(name), command)
+        case ["restore", name, snapshot]:
+            script(find(name), command, snapshot)
+        case ["backup", name]:     # straight on, because what comes out is the backup
+            if sys.stdout.isatty():
+                sys.exit("Say where it goes: sudo hbc backup NAME >FILE. Better, from another computer: ssh SERVER sudo hbc backup NAME >FILE")
+            id = find(name)["id"]
+            print(f"This file will hold everything of {name}: work, conversations and keys, also what unlocks those keys. It is not encrypted.\n"
+                  "Guard it like the keys themselves. Not in it: the login to Claude.", file=sys.stderr, flush=True)
+            os.execv(f"{LIB}/create.sh", ["create.sh", id, command])
+        case ["restore-backup", name]:
+            if sys.stdin.isatty():
+                sys.exit("Say where it comes from: sudo hbc restore-backup NAME <FILE")
+            script(find(name), command)
+        case ["uninstall"]:
+            terminal()
+            os.execv(f"{LIB}/uninstall.sh", ["uninstall.sh"])
+        case ["link"] | ["link", "replace"]:
+            passkey("yes" if rest else "no")
+        case ["shared", "backup"] if sys.stdout.isatty():
+            sys.exit("Send this to a file: sudo hbc shared backup >FILE")
+        case ["shared", "on" | "update" | "copies" | "backup" as what]:
+            os.execv(f"{LIB}/shared.py", ["shared.py", what])
+        case ["shared", "restore", what]:
+            terminal()
+            print("This puts that copy in the place of everything that people share now. What was added since is gone.")
+            if input('Type "restore" to go on: ').strip() != "restore":
+                sys.exit("Nothing was changed.")
+            os.execv(f"{LIB}/shared.py", ["shared.py", "restore", what])
+        case ["shared", "off"]:
+            terminal()
+            print("This shuts everyone out and deletes everything that people share, also its copies, for good.\n"
+                  "Your own home base goes back to what it had as shared data before it was switched on, without anything added since.\n"
+                  "To keep what is there now, first: sudo hbc shared backup >FILE")
+            if input('Type "delete" to go on: ').strip() != "delete":
+                sys.exit("Nothing was changed.")
+            os.execv(f"{LIB}/shared.py", ["shared.py", "off"])
+        case ["max", number]:
+            ask("max", number=number)
+            print("Done.")
+        case _:
+            sys.exit(USAGE)
+
+
+if __name__ == "__main__":
+    try:
+        main(*sys.argv[1:])
+    except (KeyboardInterrupt, BrokenPipeError):
+        sys.exit(1)
+    except (FileNotFoundError, ConnectionRefusedError):
+        sys.exit("The helper is not running. See: systemctl status hbc-helper")

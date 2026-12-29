@@ -1,0 +1,2 @@
+# The server's weekly fstrim would give the reserved blocks of a space's pool file back to the server's disk.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="loop[0-9]*", ATTR{loop/backing_file}=="/var/lib/incus/disks/*", ATTR{queue/discard_max_bytes}="0"

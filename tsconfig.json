@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "target": "esnext", "module": "nodenext", "moduleResolution": "nodenext",
+    "lib": ["esnext", "dom", "dom.iterable"], "types": ["node"],
+    "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true,
+    "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true,
+    "allowJs": true, "checkJs": true, "noEmit": true, "skipLibCheck": true
+  },
+  "include": ["src", "web", "tests", "scripts"]
+}

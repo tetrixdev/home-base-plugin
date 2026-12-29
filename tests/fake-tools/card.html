@@ -1,0 +1,26 @@
+<!doctype html>
+<style>body { margin: 0; font: 16px system-ui } button { min-height: 40px }</style>
+<div id="main">empty</div><p id="out"></p>
+<button id="water">Water</button> <button id="dig">Dig</button> <button id="look">Look closer</button> <button id="ask">Ask Claude</button>
+<script>
+const byId = (id) => document.getElementById(id)
+const waiting = new Map()
+let last = 0
+const send = (message) => parent.postMessage({ jsonrpc: '2.0', ...message }, '*')
+const ask = (method, params) => new Promise((yes, no) => { waiting.set(++last, [yes, no]); send({ id: last, method, params }) })
+const draw = ({ structuredContent: { roses, watered } }) => { byId('main').textContent = `${roses} roses, watered ${watered} times` }
+addEventListener('message', ({ data }) => {
+  if (data.method === 'ui/notifications/tool-input') byId('main').title = JSON.stringify(data.params.arguments)
+  if (data.method === 'ui/notifications/tool-result') draw(data.params)
+  const [yes, no] = waiting.get(data.id) ?? []
+  if (yes) data.error ? no(new Error(data.error.message)) : yes(data.result)
+})
+const on = (id, work) => { byId(id).onclick = async () => { try { await work() } catch (error) { byId('out').textContent = error.message } } }
+on('water', async () => draw(await ask('tools/call', { name: 'water', arguments: {} })))
+on('dig', () => ask('tools/call', { name: 'dig', arguments: {} }))
+on('look', () => ask('ui/open-link', { url: 'https://roses.example.org/#3' }))
+on('ask', () => ask('ui/message', { role: 'user', content: [{ type: 'text', text: 'How are the roses?' }] }))
+new ResizeObserver(() => send({ method: 'ui/notifications/size-changed', params: { height: document.body.scrollHeight } })).observe(document.body)
+ask('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'garden', version: '1' }, appCapabilities: {} })
+  .then(({ hostContext }) => { document.body.dataset.theme = hostContext.theme; send({ method: 'ui/notifications/initialized' }) })
+</script>

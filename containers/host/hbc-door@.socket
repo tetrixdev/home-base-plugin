@@ -1,0 +1,11 @@
+[Unit]
+Description=Way in to container %i
+After=hbc-net@%i.service
+
+[Socket]
+ListenStream=/run/hbc/door/%i.sock
+SocketGroup=hbc-front
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target

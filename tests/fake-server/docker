@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stands in for docker: the "container" is this same small server.
+case $1 in
+  ps) echo "web an-nginx:1";;
+  inspect) case $3 in *nginx/conf.d*) echo "$PLACE/conf.d";; *letsencrypt*) echo "$PLACE/letsencrypt";; esac;;
+  exec) shift
+    while :; do case $1 in -i) shift;; -u) shift 2;; *) break;; esac; done
+    shift
+    case $1 in
+      id) id -g;;
+      nginx) shift
+        # One from before 1.25.1 does not know this.
+        [ ! -e "$PLACE/old-nginx" ] || ! grep -qs 'http2 on;' "$PLACE"/conf.d/*.conf || { echo 'nginx: [emerg] unknown directive "http2"' >&2; exit 1; }
+        exec "$NGINX_PROGRAM" -e "$PLACE/error.log" -c /etc/nginx/nginx.conf "$@";;
+      *) exec "$@";;
+    esac;;
+esac

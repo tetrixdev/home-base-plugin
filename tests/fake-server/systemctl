@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "$1 $2" = "reload caddy" ] || exec "$(dirname "$0")/../fake-system/systemctl" "$@"
+exec caddy reload --adapter caddyfile --config /etc/caddy/Caddyfile >/dev/null 2>&1

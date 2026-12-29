@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stands in for certbot: looks whether the name leads here, and signs with the test's own key.
+echo "$*" >> "$PLACE/certbot.log"
+[ ! -e "$PLACE/no-certificates" ] || { echo "certbot: no" >&2; exit 1; }
+action=$1; shift
+while [ $# -gt 0 ]; do case $1 in -d|--cert-name) name=$2;; -w) root=$2;; esac; shift; done
+if [ "$action" = delete ]; then rm -r "/etc/letsencrypt/live/$name" "/etc/letsencrypt/renewal/$name.conf"; exit; fi
+echo hello > "$root/.well-known/acme-challenge/x"
+[ "$(curl -s "http://$name/.well-known/acme-challenge/x")" = hello ] || { echo "certbot: not here" >&2; exit 1; }
+to=/etc/letsencrypt/live/$name; mkdir -p "$to"; cd "$to" || exit 1
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$name" -keyout privkey.pem -out x.csr 2>/dev/null
+printf 'subjectAltName=DNS:%s' "$name" > x.ext
+openssl x509 -req -in x.csr -CA "$PLACE/ca.pem" -CAkey "$PLACE/ca.key" -days 1 -extfile x.ext -out fullchain.pem 2>/dev/null
+[ ! -e "$PLACE/wrong-certificate" ] || cp "$PLACE/ca.pem" fullchain.pem; [ ! -e "$PLACE/wrong-certificate" ] || cp "$PLACE/ca.key" privkey.pem
+echo "account = abc" > "/etc/letsencrypt/renewal/$name.conf"

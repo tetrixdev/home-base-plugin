@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch on the pool and snapshots of container %i, regularly
+
+[Timer]
+OnBootSec=3min
+OnActiveSec=10min
+OnUnitInactiveSec=10min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

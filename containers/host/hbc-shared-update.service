@@ -1,0 +1,10 @@
+[Unit]
+Description=Home base containers: the newest Postgres for the shared data
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/home-base-containers/shared.py update
+TimeoutStartSec=40min
+Nice=10

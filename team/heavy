@@ -1,0 +1,18 @@
+#!/bin/sh
+# heavy <command>: one heavy job at a time on this machine, for all teams together. Waits for its turn, then
+# runs the command with a lower priority. The turn ends when the command does, however that ends; what the
+# command leaves running in the background does not keep it. If this script itself is killed, the turn is free
+# too, though the command may go on: better than a turn that never ends.
+[ $# -gt 0 ] || { echo 'Usage: heavy <command>' >&2; exit 2; }
+# Inside another one it has its turn already.
+[ -z "$HOME_BASE_HEAVY" ] || exec "$@"
+lock=/tmp/home-base-heavy.lock
+limit=3600
+[ -e "$lock" ] || (umask 0; : > "$lock") 2>/dev/null
+# Only to read: a file that another account made in /tmp may not be opened in any other way.
+exec 9< "$lock" || { echo "The lock $lock cannot be opened, so nothing was started." >&2; exit 75; }
+flock --nonblock 9 || {
+  echo 'Waiting for another heavy job on this machine.' >&2
+  flock --wait "$limit" 9 || { echo "Nothing was started: another heavy job has gone on for $limit seconds. Tell the lead." >&2; exit 75; }
+}
+HOME_BASE_HEAVY=1 nice -n 10 "$@" 9<&-

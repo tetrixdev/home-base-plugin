@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+// Stands in for the service manager: runs the unit file as it is written, without its surroundings.
+import { spawn } from 'node:child_process'
+import { appendFileSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+const home = process.env.HOME
+const [, action, unitName = 'home-base.service'] = process.argv.slice(2)
+const pidFile = join(home, unitName === 'home-base.service' ? 'service.pid' : `${unitName}.pid`)
+const alive = () => { try { process.kill(Number(readFileSync(pidFile, 'utf8')), 0); return true } catch { return false } }
+const tests = process.env.HOME_BASE_TEST_PID
+// The tests were stopped halfway: nothing new begins.
+if (tests) try { process.kill(Number(tests), 0) } catch { process.exit(1) }
+if (existsSync(join(home, 'no-systemd'))) { console.error('Failed to connect to bus: No medium found'); process.exit(1) }
+appendFileSync(join(home, 'systemctl.log'), `${process.argv.slice(2).join(' ')}\n`)
+if (action === 'is-active') process.exit(alive() ? 0 : 3)
+if (action === 'restart' || action === 'stop') {
+  if (alive()) process.kill(Number(readFileSync(pidFile, 'utf8')), 'SIGTERM')
+  while (alive()) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20)
+  rmSync(pidFile, { force: true })
+}
+if (action === 'restart') {
+  const unit = readFileSync(join(home, '.config/systemd/user', unitName), 'utf8')
+  const plain = (text) => text.replace(/^"|"$/g, '').replace(/\\(.)/g, '$1').replaceAll('%%', '%')
+  const env = Object.fromEntries([...unit.matchAll(/^Environment=(.*)$/gm)].map(([, pair]) => plain(pair).split(/=(.*)/s).slice(0, 2)))
+  const [, command, argument] = /^ExecStart=(".*") (\w+)$/m.exec(unit)
+  const log = openSync(join(home, 'service.log'), 'a')
+  const child = spawn(plain(command.replaceAll('$$', '$')), [argument], { env: { HOME: home, ...env }, detached: true, stdio: ['ignore', log, log] })
+  writeFileSync(pidFile, String(child.pid))
+  child.unref()
+  // It is nobody's child, so when the tests are stopped halfway somebody has to end it.
+  if (tests) spawn('sh', ['-c', 'while kill -0 $0 && kill -0 $1; do sleep 0.5; done 2>/dev/null; kill -9 $1 2>/dev/null', tests, String(child.pid)], { env: {}, cwd: '/', detached: true, stdio: 'ignore' }).unref()
+}

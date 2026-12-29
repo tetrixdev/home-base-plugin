@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stands in for the packages: curl of this machine, and Caddy, from its makers only when their source is there.
+case "$*" in indextargets*) grep -rhso "https://dl.cloudsmith[^ ]*" /etc/apt/sources.list.d; exit;; esac
+echo "$*" >> "$PLACE/apt.log"
+case "$*" in
+  "install -y curl") ln -s /usr/bin/curl "$PLACE/bin/curl";;
+  "install -y caddy/any-version"|"install -y caddy")
+    [ ! -e "$PLACE/no-internet" ] && grep -rqs cloudsmith /etc/apt/sources.list.d || { echo "E: Release 'any-version' for 'caddy' was not found" >&2; exit 100; }
+    . "$(dirname "$0")/caddy.sh"; start_caddy v2.11.7;;
+esac

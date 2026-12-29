@@ -1,0 +1,37 @@
+[Unit]
+Description=Home base containers: the shared data
+RequiresMountsFor=/var/lib/hbcshared
+ConditionPathIsMountPoint=/var/lib/hbcshared
+
+[Service]
+User=hbc-shared
+Environment=HOME=/var/lib/hbcshared/programs
+WorkingDirectory=/var/lib/hbcshared/programs
+ExecStart=/var/lib/hbcshared/programs/home-base/home-base shared run /var/lib/hbcshared/data
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+KillMode=mixed
+# Everyone who is let in can keep it busy, so it gets a share and not more. Postgres itself goes on when one connection is killed.
+MemoryMax=1G
+OOMPolicy=continue
+CPUQuota=100%
+TasksMax=200
+# No network, only its socket.
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+NoNewPrivileges=yes
+ProtectSystem=strict
+# Not its own programs: what gets in here can not stay by changing them.
+ReadWritePaths=/var/lib/hbcshared/data /var/lib/hbcshared/s
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

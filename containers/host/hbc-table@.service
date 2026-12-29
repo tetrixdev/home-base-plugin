@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch on the firewall table of container %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/home-base-containers/watch.sh %i table
+TimeoutStartSec=150

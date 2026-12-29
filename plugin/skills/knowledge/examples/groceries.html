@@ -1,0 +1,80 @@
+<!doctype html>
+<title>Groceries</title>
+<meta name="uses" content="change list, change entry">
+<style>
+  body { padding: 0 0 5rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; border-bottom: 1px solid var(--line); }
+  .tick { flex: 1; min-width: 0; min-height: 3.5rem; display: flex; align-items: center; gap: .8rem; border: 0; border-radius: 0; background: none; text-align: left; padding: .4rem 1rem; }
+  .tick i { flex: none; width: 1.6rem; height: 1.6rem; border: 2px solid var(--soft); border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; }
+  [aria-checked=true] i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  [aria-checked=true] b { text-decoration: line-through; color: var(--soft); }
+  .tick span { min-width: 0; } .tick b { font-weight: 500; } .tick .soft { display: block; line-height: 1.3; }
+  .away { flex: none; width: 3rem; border: 0; background: none; color: var(--soft); font-size: 1.2rem; }
+  #empty { text-align: center; padding: 2rem 1rem; }
+  #clear { margin: 1rem; }
+  form { position: fixed; inset: auto 0 0; max-width: 44rem; margin: 0 auto; display: flex; gap: .5rem; padding: .6rem 1rem; background: var(--card); border-top: 1px solid var(--line); }
+  form input { flex: 1; min-width: 0; }
+</style>
+<ul id="list" aria-label="Groceries"></ul>
+<p id="empty" class="soft" hidden>Nothing on the list.</p>
+<button id="clear" type="button" hidden></button>
+<form><input id="what" aria-label="What to add" placeholder="Add, such as 2 l milk" autocomplete="off" enterkeyhint="done" maxlength="200"><button class="main">Add</button></form>
+<script>
+  const byId = (id) => document.getElementById(id)
+  const make = (tag, properties = {}, ...children) => {
+    const element = Object.assign(document.createElement(tag), properties)
+    element.append(...children)
+    return element
+  }
+  const amount = ({ amount, unit }) => [amount === undefined ? '' : String(+(+amount).toFixed(2)), unit].filter(Boolean).join(' ')
+  const NAME = 'Groceries'
+  let list, entries = [], rows = new Map()
+
+  function row(entry) {
+    const mark = make('i'), name = make('b'), more = make('span', { className: 'soft' })
+    const tick = make('button', { type: 'button', className: 'tick' }, mark, make('span', {}, name, more))
+    tick.setAttribute('role', 'checkbox')
+    const one = { entry, element: null }
+    tick.addEventListener('click', () => home.save({ id: one.entry.id, data: { done: one.entry.data.done ? null : true } }))
+    const away = make('button', { type: 'button', className: 'away' }, '×')
+    away.addEventListener('click', () => home.remove(one.entry.id))
+    one.element = make('li', {}, tick, away)
+    one.show = (entry) => {
+      one.entry = entry
+      name.textContent = entry.title
+      more.textContent = [amount(entry.data), entry.data.for && `for ${entry.data.for}`].filter(Boolean).join(', ')
+      tick.setAttribute('aria-checked', String(!!entry.data.done))
+      mark.textContent = entry.data.done ? '✓' : ''
+      away.setAttribute('aria-label', `Remove ${entry.title}`)
+    }
+    return one
+  }
+  home.follow(async () => {
+    list = (await home.items({ kind: 'list' })).find(({ title }) => title === NAME)
+    entries = list ? await home.items({ kind: 'entry', part_of: list.id }) : []
+    // Each keeps its row, and done ones their place: nothing moves under a finger.
+    const key = ({ id, source }) => source ?? id
+    for (const [old, { element }] of rows) if (!entries.some((entry) => key(entry) === old)) { element.remove(); rows.delete(old) }
+    for (const entry of entries) {
+      if (!rows.has(key(entry))) { const made = row(entry); rows.set(key(entry), made); byId('list').append(made.element) }
+      rows.get(key(entry)).show(entry)
+    }
+    const done = entries.filter(({ data }) => data.done).length
+    byId('empty').hidden = entries.length > 0
+    byId('clear').hidden = !done
+    byId('clear').textContent = `Remove the ${done} that ${done === 1 ? 'is' : 'are'} done`
+  })
+  byId('clear').addEventListener('click', () => home.remove(entries.filter(({ data }) => data.done).map(({ id }) => id)))
+  document.querySelector('form').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const said = byId('what').value.trim()
+    if (!said) return
+    const [, number, unit, name] = /^(\d+(?:[.,]\d+)?)\s*(?:(kg|g|l|ml|cl|dl|x)\s+)?(.+)$/i.exec(said) ?? []
+    const entry = { kind: 'entry', title: name ?? said, data: { ...(number && { amount: Number(number.replace(',', '.')) }), ...(unit && unit !== 'x' && { unit }) } }
+    // With a mark of its own, so two phones that both start the list make one.
+    if (!list) await home.save({ kind: 'list', title: NAME, source: 'groceries' })
+    await home.save({ ...entry, part_of: list?.id ?? 'groceries' })
+    byId('what').value = ''
+  })
+</script>

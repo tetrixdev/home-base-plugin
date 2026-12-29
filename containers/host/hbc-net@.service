@@ -1,0 +1,15 @@
+[Unit]
+Description=Bridge and firewall of container %i
+After=netfilter-persistent.service network-online.target
+Wants=network-online.target
+# The space cannot start without its bridge, and the bridge comes after the blocking rules.
+Before=incus.service incus-startup.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/home-base-containers/net.sh %i up
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+[Unit]
+Description=Way in to container %i
+
+[Service]
+# PREFIX. Read by systemd itself; the account below cannot.
+EnvironmentFile=/etc/home-base-containers/%i.conf
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=100 ${PREFIX}.2:8080
+User=hbc-door
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+MemoryMax=128M
+TasksMax=32

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stands in for systemctl, apt-get, losetup and others: writes down that it was called.
+me=$(basename "$0")
+echo "$me $*" >>/run/called
+case "$me $*" in
+  "id -u hbc-door") echo 0 ;;
+  "id "*) exec /usr/bin/id "$@" ;;
+  "systemctl restart hbc-net@"*) n=${2#hbc-net@}; exec /usr/local/lib/home-base-containers/net.sh "${n%.service}" up ;;
+  "stat "*disks*) echo 1 ;;
+  "stat "*) exec /usr/bin/stat "$@" ;;
+  "df "*) echo Avail; echo 100G ;;
+esac

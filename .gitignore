@@ -1,0 +1,9 @@
+node_modules/
+.node/
+.node.new/
+.node.next/
+.node.old/
+.next/
+.lock/
+.place
+__pycache__/

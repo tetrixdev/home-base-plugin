@@ -1,0 +1,34 @@
+html { height: 100%; }
+body { height: 100%; min-height: 0; overflow: hidden; }
+header, #link, #offline { display: flex; align-items: center; gap: .4rem; margin: 0; padding: .3rem .5rem; }
+/* The room on the right is for the button of the page around us. */
+header { min-height: 3.25rem; padding-right: var(--corner, 3.5rem); background: var(--card); border-bottom: 1px solid var(--line); }
+header span, #link span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#link, #offline { background: var(--card); border-top: 1px solid var(--line); }
+#offline { background: var(--bad); color: var(--bg); }
+#panel { width: 100%; max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem; overflow: auto; flex: 0 1 auto; }
+#panel summary { cursor: pointer; min-height: 2.75rem; padding: .6rem 0; }
+#panel pre { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: .6rem; }
+/* The colours the server names to programs in the terminal, whatever the colours of the page. */
+#terminal { flex: 1; min-height: 3rem; overflow: auto hidden; padding: .3rem; background: #1b1b19; touch-action: none; }
+#terminal.ended { opacity: .6; }
+footer { background: var(--card); border-top: 1px solid var(--line); padding: .35rem .5rem; }
+#keys { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; padding-bottom: .35rem; }
+#keys button { min-width: 2.75rem; padding: 0 .6rem; }
+#unsent { margin: 0 0 .35rem; color: var(--bad); }
+#waiting { max-height: 40vh; overflow: auto; }
+#waiting > div { margin: 0 0 .35rem; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--bg); }
+#waiting p { margin: 0 0 .3rem; }
+#waiting .words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+#waiting button { padding: 0 .7rem; }
+#unsent button { margin-top: .3rem; }
+#say { display: flex; align-items: flex-end; gap: .4rem; }
+/* At least 16px, or an iPhone zooms in. */
+textarea {
+  flex: 1; min-width: 0; min-height: 2.75rem; max-height: 8rem; resize: none; padding: .6rem .75rem; font: inherit;
+  border: 1px solid var(--line); border-radius: .6rem; background: var(--bg); color: inherit;
+}
+/* With the keyboard open there is little left: the text matters most. */
+@media (max-height: 20rem) { header { display: none; } }
+#setting { padding: .5rem .8rem; background: var(--card); border-bottom: 1px solid var(--line); }
+#setting p { margin: 0 0 .5rem; }

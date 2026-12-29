@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Locked</title>
+<script>
+'use strict'
+// Becomes the page that is posted into it, once, by whoever made this frame. From then on it tells
+// that maker, over a line which the page must never get, when a person really pressed something in it.
+// Everything it needs is taken here, before the page can put something else in its place. The block
+// keeps our names out of the page.
+{
+  const { apply } = Reflect
+  const reads = (of, name) => {
+    const { get } = Object.getOwnPropertyDescriptor(of.prototype, name)
+    return (event) => apply(get, event, [])
+  }
+  const keyOf = reads(KeyboardEvent, 'key'), timeOf = reads(Event, 'timeStamp'), again = reads(KeyboardEvent, 'repeat'), pointerOf = reads(PointerEvent, 'pointerId')
+  const become = (html, tell, ahead) => {
+    document.open()
+    // First on the window, so nothing in the page comes before it. Browsers never make these two themselves, as they do with a click.
+    // A press begins and ends here: one that began on our own edge is not one in this page.
+    const on = (name, then) => addEventListener(name, (event) => { if (event.isTrusted) then(event) }, true)
+    let finger = null, began = 0, held = false
+    on('pointerdown', (event) => { finger = pointerOf(event); began = timeOf(event) })
+    on('pointerup', (event) => { if (finger === pointerOf(event)) { finger = null; tell(began + ahead) } })
+    on('pointercancel', () => { finger = null })
+    // A key that is held down gives many of these, and is one press.
+    on('keydown', (event) => {
+      const key = keyOf(event)
+      if (held || again(event) || (key !== 'Enter' && key !== ' ')) return
+      held = true
+      tell(timeOf(event) + ahead)
+    })
+    on('keyup', () => { held = false })
+    // Let go of elsewhere.
+    on('blur', () => { held = false })
+    document.write(html)
+    document.close()
+  }
+  const wait = ({ source, data, ports }) => {
+    if (source !== parent || typeof data?.html !== 'string' || !ports[0]) return
+    removeEventListener('message', wait)
+    const { html } = data
+    // Times go in the clock of that maker. What this message was under way makes them earlier, never later.
+    const ahead = data.now - performance.now()
+    const tell = ports[0].postMessage.bind(ports[0])
+    // Later, when this message is over: while it is handled, scripts can still find it, and the line with it.
+    setTimeout(() => become(html, tell, ahead))
+  }
+  addEventListener('message', wait)
+  parent.postMessage({ locked: true }, '*')
+}
+</script>

@@ -1,0 +1,47 @@
+#!/bin/sh
+# Starts home base, or runs one of its commands. Without a Node.js that is new enough, it gets one of its own, in .node.
+HOME_BASE_FROM=$PWD; export HOME_BASE_FROM # for a file that is named from where someone is
+# Started with nohup, it goes on when its terminal closes. Node.js forgets that at its start, so it is looked up here.
+case "$(grep SigIgn: "/proc/$$/status" 2>/dev/null)" in *[13579bdf]) HOME_BASE_NOHUP=yes;; *) HOME_BASE_NOHUP=;; esac; export HOME_BASE_NOHUP
+HERE=$(cd "$(dirname "$0")" && pwd) && cd "$HERE" || exit 1
+[ "$(uname -s)" = Linux ] || { echo "Home base runs on Linux, or on Windows inside WSL, and not on this system." >&2; exit 1; }
+[ "$(id -u)" != 0 ] || { echo "Please run this as an ordinary user, not as root." >&2; exit 1; }
+
+new_enough() {
+  command -v node >/dev/null && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>24||a===24&&b>=12?0:1)'
+}
+get() { if command -v curl >/dev/null; then curl -fsSL -o "$2" "$1"; else wget -qO "$2" "$1"; fi; }
+# Lays the newest ready in .node.next. One at a time, and nothing half-done stays behind.
+own_node() (
+  mkdir -p .lock && exec 9>.lock/node && flock 9
+  trap 'rm -rf .node.new' 0; trap 'exit 1' 1 2 15
+  from=https://nodejs.org/dist/latest-v24.x
+  case "$(uname -s) $(uname -m)" in
+    "Linux x86_64") kind=linux-x64;; "Linux aarch64") kind=linux-arm64;;
+    *) exit 1;;
+  esac
+  rm -rf .node.new && mkdir .node.new && get "$from/SHASUMS256.txt" .node.new/sums &&
+    file=$(awk "/-$kind.tar.gz\$/ { print \$2 }" .node.new/sums) && [ -n "$file" ] || exit 1
+  version=${file#node-}; version=${version%-"$kind".tar.gz}
+  for have in .node .node.next; do [ "$("$HERE/$have/bin/node" -v 2>/dev/null)" != "$version" ] || exit 0; done
+  echo "Getting Node.js $version for home base only, in $HERE/.node" >&2
+  get "$from/$file" ".node.new/$file" &&
+    (cd .node.new && grep " $file\$" sums | sha256sum -c - >/dev/null && tar -xzf "$file" --strip-components=1 --exclude='*/include' --exclude='*/share' && rm "$file" sums) &&
+    rm -rf .node.next && mv .node.new .node.next
+)
+# Another one may have put it in place while this one waited.
+first_node() (
+  own_node && mkdir -p .lock && exec 9>.lock/node && flock 9 && { [ ! -d .node.next ] || { rm -rf .node && mv .node.next .node; }; }
+)
+
+if ! new_enough; then
+  PATH="$HERE/.node/bin:$PATH"; export PATH
+  # The shell remembers where it found the old one.
+  new_enough || first_node && hash -r && new_enough || {
+    echo "Home base needs Node.js 24.12 or newer, and could not get it by itself: https://nodejs.org" >&2
+    command -v curl >/dev/null || command -v wget >/dev/null || echo "There is no curl or wget here to get it with. On Debian and Ubuntu:  sudo apt-get install -y curl" >&2
+    exit 1; }
+fi
+# Its own one is kept up to date along with home base, which puts it in place.
+case "$1 $(command -v node)" in "update $HERE"/.node/*) own_node || echo "Node.js could not be updated now." >&2;; esac
+exec node src/cli.ts "$@"
